@@ -1,0 +1,19 @@
+{
+  "id": "juego-saltarin-el-polo",
+  "name": "Saltarín",
+  "short_name": "Saltarín",
+  "description": "Saltarín: sube de plataforma en plataforma, esquiva enemigos y junta monedas para mejorar tu gorro.",
+  "lang": "es",
+  "start_url": "./index-doodle.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d9a866",
+  "theme_color": "#d9a866",
+  "icons": [
+    { "src": "icono-192-doodle.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512-doodle.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-maskable-512-doodle.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "categories": ["games", "entertainment"]
+}

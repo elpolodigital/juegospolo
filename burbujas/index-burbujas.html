@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Ruta: burbujas/index-burbujas.html -->
+<!-- INICIO CON MAPA (ESTANDARES-juegos.md, sección 13; referencia: 5deslizante). Los estilos de navegación, inicio, barra del nivel, cuadros de datos,
+     Modo libre y ventanas viven en compartido/inmersivo.css; aquí solo va lo propio de Burbujas (el lienzo y su espacio). -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Burbujas</title>
+  <meta name="theme-color" content="#d9a866" />
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <style>
+    /* El fondo (madera clara u oscura) lo pone el estándar: aquí no se define fondo en html ni body */
+    body.inmersivo { display: flex; flex-direction: column; align-items: center; font-family: system-ui, sans-serif; color: var(--txt-fondo); touch-action: none;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+
+    /* El lienzo mantiene su proporción (462×760) y cabe entero en lo que deja libre la barra del nivel y los tres cuadros de datos.
+       Celular vertical: barra (baja 52 px) + cuadros ≈ 184 px · pantalla ancha: ≈ 140 px · celular horizontal bajo: la barra y los cuadros pasan a una columna a la izquierda. */
+    #zona { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; container-type: size; padding-top: 184px; }
+    canvas { width: min(100cqw, calc(100cqh * 462 / 760)); height: auto; aspect-ratio: 462 / 760; touch-action: none; }
+    body.en-menu canvas { visibility: hidden; }   /* sin partida (inicio, Modo libre, mapa) no se ve el lienzo */
+    @media (min-width: 640px) { #zona { padding-top: 140px; } }
+    @media (orientation: landscape) and (max-height: 560px) { #zona { padding-top: 0; padding-left: calc(250px + env(safe-area-inset-left, 0px)); } }
+    /* deja libres ⛶ (abajo-derecha) para que no tape las bolitas de «tiros para que baje el techo» */
+    @media (max-aspect-ratio: 1/1) { #zona { padding-bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 48px); } }
+
+    /* Chip de sesión: el nombre se recorta con «…» */
+    .ses-txt { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ℹ️ Cómo se juega: ventana estándar .pausa-* con «Entendido» */
+    #info .pausa-panel { width: min(100%, 400px); }
+    #info p { margin: 0 0 14px; line-height: 1.4; font-size: .95rem; color: #e6e8ec; text-align: left; }
+  </style>
+</head>
+<body class="inmersivo en-menu" data-pantalla-auto data-madera-boton="oculto"> <!-- oculto: sin el botón 🌙/☀️ flotante; el cambio de madera está en ⚙️ Ajustes -->
+  <!-- Navegación de esta variante (13.3): 🎮 y ☰ cuadrados, solo icono. El ☰ se oculta en el inicio y en la vista principal del mapa -->
+  <nav class="nav-juego cuadrada" aria-label="Navegación">
+    <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
+    <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+  </nav>
+  <div class="hud hud-der columna"><span class="chip" id="sesion"></span></div>
+
+  <!-- Dentro de un nivel (13.6): 🗺️ + botón verde con el nombre del nivel (al tocarlo pregunta «¿Salir?»), y debajo los tres cuadros azules -->
+  <div class="barra-nivel" id="barra-nivel" hidden>
+    <button class="b3d b-azul btn-mapa" id="btn-mapa-juego" type="button" title="Mapa" aria-label="Mapa"><span class="b-ico">🗺️</span></button>
+    <button class="b3d txt b-verde nombre" id="barra-juego" type="button" title="Pausa"><span id="nombre-nivel"></span></button>
+  </div>
+  <div class="cuadros-datos" id="cuadros" hidden>
+    <div><span id="etNivel">Nivel</span><b id="nivel">1</b></div>
+    <div>Puntos<b id="puntos">0</b></div>
+    <div>Récord<b id="record">0</b></div>
+  </div>
+
+  <div id="zona">
+    <canvas id="lienzo"></canvas>
+  </div>
+
+  <!-- Pantalla de inicio (13.2): se ve UNA sola vez, al abrir el juego; nada vuelve a ella («inicio» = abrir el mapa) -->
+  <div class="pant-menu" id="pantalla-inicio" hidden>
+    <div class="ini-menu">
+      <button class="b3d txt ini-libre b-morado" id="btn-inicio-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
+      <button class="b3d txt ini-jugar b-verde" id="btn-inicio-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
+      <button class="b3d txt ini-mapa b-azul" id="btn-inicio-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
+      <button class="b3d txt ini-ajustes b-cielo" id="btn-inicio-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
+    </div>
+  </div>
+
+  <!-- Modo libre (7.2 y 13.7): solo Dificultad (Burbujas no tiene tamaños de tablero) -->
+  <div class="pant-menu" id="pantalla-libre" hidden>
+    <h2>♾️ Modo libre</h2>
+    <p class="modo-grupo">Dificultad</p>
+    <div class="modo-fila dif-fila" id="dif-fila" role="group" aria-label="Dificultad"></div>
+    <p class="dif-nombre" id="dif-nombre"></p>
+    <p class="libre-nota" id="nota-libre"></p>
+    <p class="libre-record" id="libre-record"></p>
+    <div class="libre-jugar">
+      <button class="b3d txt grande b-verde" id="btn-libre-jugar" type="button"><span class="b-ico">▶</span> Jugar</button>
+    </div>
+  </div>
+
+  <!-- Perdiste: encima del tablero, sin velo (sección 6). El texto de «fin-mapa» lo pone juego-burbujas.js (🗺️ Mapa en niveles · ⚙️ Cambiar dificultad en Modo libre) -->
+  <div id="fin" class="sobre-tablero" hidden>
+    <div class="sobre-texto"><h2 id="finTitulo">Se acabó</h2><div id="finTexto"></div></div>
+    <button class="b3d txt grande b-verde" id="otra" type="button"><span class="b-ico">🔄</span>&nbsp;Intentar otra vez</button>
+    <div class="sobre-fila">
+      <button class="b3d txt b-cielo" id="fin-mapa" type="button">🗺️ Mapa</button>
+    </div>
+  </div>
+
+  <!-- Nivel terminado: «Siguiente nivel ▶» encima del tablero (estándar, sección 6); juego-burbujas.js le da left/top/width/height -->
+  <div id="victoria" class="sobre-tablero" hidden>
+    <div class="sobre-texto"><h2 id="vicTitulo">¡Nivel completado!</h2><div id="vicTexto"></div></div>
+    <button class="b3d txt grande b-verde" id="vic-sig" type="button">Siguiente nivel ▶</button>
+    <div class="sobre-fila">
+      <button class="b3d txt b-cielo" id="vic-rep" type="button">🔄 Repetir nivel</button>
+      <button class="b3d txt b-cielo" id="vic-mapa" type="button">🗺️ Mapa</button>
+    </div>
+  </div>
+
+  <!-- ℹ️ Cómo se juega: se abre desde la pausa y desde «Info» del mapa -->
+  <div class="pausa-fondo" id="info" hidden role="dialog" aria-modal="true" aria-label="Cómo se juega">
+    <div class="pausa-panel">
+      <h2>🫧 Cómo se juega</h2>
+      <p>Apunta con el dedo y suelta para disparar. Junta 3 o más del mismo color para reventarlas. Toca la burbuja de abajo a la izquierda para cambiarla.</p>
+      <p>Si revientas muchas de un tiro, haces caer varias o encadenas 3 tiros seguidos, ganas una bomba 💣, un arcoíris 🌈 o un rayo ⚡.</p>
+      <p>Las piedras grises no se revientan: deja que se queden sin apoyo para que caigan. Si una burbuja llega a la línea punteada, pierdes.</p>
+      <div class="pausa-opciones">
+        <button class="b3d txt b-oro" id="info-cerrar" type="button"><span class="b-ico">▶</span><span>Entendido</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="juego-burbujas.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>

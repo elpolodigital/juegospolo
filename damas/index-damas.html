@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#d9a866" />
+  <title>Damas</title>
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <!-- Evita el parpadeo de la madera clara al abrir en modo oscuro -->
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <style>
+    /* Pantallas del juego (menú principal y Modo libre). El mapa (compartido/mapa-niveles.js) pone la suya encima. */
+    .pantalla { position: fixed; inset: 0; z-index: 4; display: flex; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+      padding: max(8px, env(safe-area-inset-top)) max(130px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(130px, env(safe-area-inset-left)); }
+    .pantalla[hidden] { display: none; }
+    @media (max-aspect-ratio: 1/1) { /* vertical: libera las esquinas de 🎮 Juegos / ☰ y de 🌙 / ⛶ */
+      .pantalla { padding: calc(104px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(66px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); } }
+    .col { display: flex; flex-direction: column; align-items: stretch; gap: 14px; width: min(100%, 320px); margin: auto; text-align: center; }
+    .col h1 { margin: 0; font-size: 2.2rem; color: var(--txt-fondo); text-shadow: var(--sombra-txt); }
+    .col p { margin: 0; color: var(--txt-fondo-suave); text-shadow: var(--sombra-txt); font-weight: 700; }
+    .col .b3d.txt { width: 100%; }
+    .col .b3d.grande .b-ico { margin-right: 8px; }
+    .fila { display: flex; gap: 10px; justify-content: center; }
+    .fila .b3d.txt { width: auto; flex: 1; }
+    @media (max-height: 520px) { .col { gap: 10px; } .col .b3d.grande { --t: 52px; } .col h1 { font-size: 1.7rem; } }
+
+    /* Aviso breve (🚧 …) */
+    #aviso { position: fixed; z-index: 110; left: 50%; bottom: max(70px, calc(env(safe-area-inset-bottom) + 60px)); transform: translateX(-50%);
+      max-width: min(90vw, 420px); padding: 10px 16px; text-align: center; font-weight: 800; color: #f1f2f4; pointer-events: none;
+      background: rgba(10, 10, 12, .85); border: 2px solid #121316; border-radius: 14px; box-shadow: 0 4px 0 #0c0d0f, 0 8px 16px rgba(0,0,0,.4); }
+    #aviso[hidden] { display: none; }
+    @media (prefers-reduced-motion: no-preference) { #aviso:not([hidden]) { animation: sube .2s ease-out; } }
+    @keyframes sube { from { opacity: 0; transform: translate(-50%, 8px); } }
+  </style>
+</head>
+<body class="inmersivo">
+
+  <!-- Navegación fija estándar (☰ oculto en el menú principal) -->
+  <nav class="nav-juego" aria-label="Navegación">
+    <a class="b3d txt b-azuloscuro" href="../" title="Volver al portal de juegos"><span class="b-ico">🎮</span> Juegos</a>
+    <button class="b3d txt b-gris" id="btn-menu" type="button" title="Menú principal" hidden><span class="b-ico">☰</span> Menú principal</button>
+  </nav>
+
+  <!-- MENÚ PRINCIPAL ESTÁNDAR: Modo libre · Niveles · Mapa · Salir (no cambiar orden ni agregar botones en medio) -->
+  <main class="pantalla" id="pantalla-menu">
+    <div class="col">
+      <h1>🔴 Damas ⚪</h1>
+      <button class="b3d txt grande b-verde" id="btn-libre" type="button"><span class="b-ico">♾️</span> Modo libre</button>
+      <button class="b3d txt grande b-azul" id="btn-niveles" type="button"><span class="b-ico">🪜</span> Niveles</button>
+      <button class="b3d txt grande b-azul" id="btn-mapa" type="button"><span class="b-ico">🗺️</span> Mapa</button>
+      <a class="b3d txt grande b-rojo" id="btn-salir" href="../"><span class="b-ico">🚪</span> Salir</a>
+    </div>
+  </main>
+
+  <!-- MODO LIBRE: tablero + 5 dificultades -->
+  <section class="pantalla" id="pantalla-libre" hidden aria-labelledby="titulo-libre">
+    <div class="col">
+      <h1 id="titulo-libre">♾️ Modo libre</h1>
+      <p>Tablero</p>
+      <div class="fila" id="fila-tablero">
+        <button class="b3d txt chico b-gris" type="button" data-tablero="8" aria-pressed="false">8×8</button>
+        <button class="b3d txt chico b-gris" type="button" data-tablero="10" aria-pressed="false">10×10</button>
+      </div>
+      <p>Dificultad</p>
+      <button class="b3d txt grande b-verde"  type="button" data-dif="muyfacil"><span class="b-ico">🌱</span> Muy fácil</button>
+      <button class="b3d txt grande b-azul"   type="button" data-dif="facil"><span class="b-ico">🙂</span> Fácil</button>
+      <button class="b3d txt grande b-morado" type="button" data-dif="normal"><span class="b-ico">🤔</span> Normal</button>
+      <button class="b3d txt grande b-oro"    type="button" data-dif="dificil"><span class="b-ico">😤</span> Difícil</button>
+      <button class="b3d txt grande b-rojo"   type="button" data-dif="experto"><span class="b-ico">🔥</span> Experto</button>
+    </div>
+  </section>
+
+  <div id="aviso" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="juego-damas.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>

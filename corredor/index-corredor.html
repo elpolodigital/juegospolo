@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- Ruta: corredor/index-corredor.html (página del juego «corredor») -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Corredor</title>
+  <meta name="theme-color" content="#d9a866" />
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <style>
+    html.inmersivo { --fondo-juego: #101114; }
+    /* Juego vertical (360×560): el marco se ajusta a la altura de la ventana */
+    .inmersivo .marco { aspect-ratio: 360 / 560;
+      width: min(100vw, calc(100vh * 360 / 560));
+      width: min(100vw, calc(100dvh * 360 / 560)); }
+
+    /* Pantallas de menú (sobre la madera): columna centrada que, si no cabe, se desplaza en vez de cortarse */
+    .pantalla { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; overflow-y: auto;
+      padding: calc(max(14px, env(safe-area-inset-top)) + 112px) 16px calc(max(14px, env(safe-area-inset-bottom)) + 60px); }
+    .pantalla > :first-child { margin-top: auto; }
+    .pantalla > :last-child { margin-bottom: auto; }
+    .pantalla h1 { margin: 0; font-size: 2rem; color: var(--txt-fondo); text-shadow: var(--sombra-txt); }
+    .col { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); }
+    .col .b3d { width: 100%; }
+    .dif { display: flex; flex-direction: column; gap: 2px; }
+    .dif small, .nota { color: var(--txt-fondo-suave); text-shadow: var(--sombra-txt); font-size: .8rem; line-height: 1.4; }
+    .nota { margin: 0; max-width: 340px; }
+
+    /* Fin de partida (sobre el marco del juego) */
+    #velo { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 12px; padding: 16px; text-align: center; background: rgba(10,10,12,.8); overflow-y: auto; }
+    #velo > :first-child { margin-top: auto; }
+    #velo > :last-child { margin-bottom: auto; }
+    #velo h2 { margin: 0; font-size: 1.6rem; }
+    #velo p { margin: 0; max-width: 320px; font-size: .9rem; line-height: 1.45; }
+    #estado { min-height: 1.2em; }
+
+    /* Tienda de mejoras */
+    #lista-mejoras { display: flex; flex-direction: column; gap: 6px; width: min(420px, 100%); }
+    .mejora { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; text-align: left; }
+    .mej-ico { font-size: 1.5rem; }
+    .mejora b { display: block; font-size: .85rem; }
+    .mejora small { display: block; color: var(--suave); font-size: .7rem; line-height: 1.3; }
+  </style>
+</head>
+<body class="inmersivo" data-pantalla-auto>
+  <nav class="nav-juego" aria-label="Navegación">
+    <a class="b3d txt b-azuloscuro" href="../" title="Volver al portal de juegos"><span class="b-ico">🎮</span> Juegos</a>
+    <button class="b3d txt b-gris" id="btn-menu" type="button" title="Pausa" hidden><span class="b-ico">☰</span> <span id="txt-menu">Pausa</span></button>
+  </nav>
+  <div class="hud hud-der" id="cuenta">
+    <span class="chip chip-monedas"><span class="moneda"></span><span id="bill">0</span></span>
+    <button id="entrar" class="b3d txt chico b-azul" type="button" title="Entrar con Google para guardar puntos" hidden>👤 Entrar con Google</button>
+  </div>
+
+  <!-- Menú principal estándar de un juego sin niveles: Modo libre · Salir -->
+  <section id="menu" class="pantalla" hidden>
+    <h1>🏃 Corredor</h1>
+    <div class="col">
+      <button id="b-libre" class="b3d txt grande b-verde" type="button"><span class="b-ico">♾️</span> Modo libre</button>
+      <a class="b3d txt grande b-rojo" href="../"><span class="b-ico">🚪</span> Salir</a>
+    </div>
+  </section>
+
+  <!-- Modo libre: dificultades (los botones los crea juego-corredor.js) + opciones propias -->
+  <section id="dif" class="pantalla" hidden>
+    <h1>♾️ Modo libre</h1>
+    <div class="col" id="lista-dif"></div>
+    <div class="col"><button id="btn-mejoras" class="b3d txt grande b-gris" type="button"><span class="b-ico">⬆️</span> Mejoras</button></div>
+    <p class="nota">Flechas o A/D: cambiar de carril · ↑, W o espacio: saltar · ↓ o S: agacharte · E o doble toque: patineta 🛹. En el celular, desliza el dedo hacia donde quieras ir.</p>
+    <p class="nota">Salta las barreras naranjas, agáchate bajo las barras amarillas y esquiva los trenes: si chocas con uno te empuja a un carril libre. Un golpe te hace tropezar; si chocas otra vez en 2,5 segundos, te atrapan. Junta monedas y poderes (imán, jetpack, botas, súper salto, monedas x2 y puntos x3).</p>
+  </section>
+
+  <section id="tienda" class="pantalla" hidden>
+    <h1>⬆️ Mejoras</h1>
+    <div id="lista-mejoras"></div>
+    <button id="cerrar-tienda" class="b3d txt chico b-gris" type="button">Volver</button>
+  </section>
+
+  <!-- Partida -->
+  <div class="escena" id="escena" hidden>
+    <div class="marco">
+      <canvas id="lienzo" class="lienzo" width="360" height="560"></canvas>
+      <div id="velo" hidden>
+        <h2>🏃 Corredor</h2>
+        <p id="estado"></p>
+        <button id="jugar" class="b3d txt grande b-verde" type="button">Jugar otra vez</button>
+        <button id="cambiar-dif" class="b3d txt chico b-azul" type="button">Cambiar dificultad</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="juego-corredor.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- Ruta: doodle/index-doodle.html (página del juego «doodle» · inicio con mapa, ESTANDARES-juegos.md sección 13) -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Saltarín</title>
+  <meta name="theme-color" content="#d9a866" />
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <!-- Instalar SOLO este juego: manifest e iconos propios (no los del portal) y service worker propio (sw-doodle.js, lo registra juego-doodle.js) -->
+  <link rel="manifest" href="manifest-doodle.webmanifest" />
+  <link rel="apple-touch-icon" href="icono-180-doodle.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Saltarín" />
+  <script>
+    // Chrome avisa que se puede instalar con «beforeinstallprompt», a veces ANTES de que cargue el módulo del juego: se guarda aquí para el botón «Instalar».
+    window.__pwa = { evento: null };
+    addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__pwa.evento = e; });
+  </script>
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <style>
+    /* Juego vertical (360×540): el marco se ajusta a la altura de la ventana */
+    .inmersivo .marco { aspect-ratio: 360 / 540;
+      width: min(100vw, calc(100vh * 360 / 540));
+      width: min(100vw, calc(100dvh * 360 / 540)); }
+    .acciones { position: absolute; z-index: 3; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+    .acciones > * { pointer-events: auto; }
+    /* Fin de partida: la ventana estándar (.sobre-tablero) se queda sobre el marco, no sobre toda la pantalla */
+    .marco .sobre-tablero { position: absolute; }
+    .col { display: flex; flex-direction: column; gap: 12px; width: min(300px, 100%); }
+    .chip.tocable { cursor: pointer; }
+    #aviso { position: fixed; z-index: 9; left: 50%; bottom: 70px; transform: translateX(-50%); max-width: 90vw; padding: 10px 16px; border-radius: 12px; background: rgba(20,20,24,.92); color: #fff; font-size: .9rem; text-align: center; }
+  </style>
+</head>
+<body class="inmersivo">
+  <!-- Navegación 13.3: 🎮 y ☰ cuadrados, solo icono (el texto del ☰ lo cambia el juego en title y aria-label) -->
+  <nav class="nav-juego cuadrada" aria-label="Navegación">
+    <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
+    <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+  </nav>
+  <!-- Arriba a la derecha, en columna: sesión y, debajo, monedas (dentro de una partida las monedas pasan a la barra de arriba) -->
+  <div class="hud hud-der columna"><span class="chip" id="sesion" title="Toca para iniciar sesión">Sin sesión</span><span class="chip chip-monedas" id="monedas" title="Monedas"></span></div>
+  <!-- Dentro de una partida (13.6): 🗺️ y botón verde con el nombre; al tocarlos pregunta «¿Salir?» o abre la pausa del Modo libre -->
+  <div class="barra-nivel" id="barra-nivel" hidden>
+    <button class="b3d b-azul btn-mapa" id="btn-mapa-juego" type="button" title="Mapa" aria-label="Mapa"><span class="b-ico">🗺️</span></button>
+    <button class="b3d txt b-verde nombre" id="barra-juego" type="button" title="Pausa"><span id="nombre-nivel"></span></button>
+  </div>
+
+  <!-- Pantalla de inicio 13.2: se ve una sola vez, al abrir -->
+  <section class="pant-menu" id="p-inicio" hidden>
+    <div class="ini-menu">
+      <button class="b3d txt b-morado ini-libre" id="b-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
+      <button class="b3d txt b-verde ini-jugar" id="b-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
+      <button class="b3d txt b-azul ini-mapa" id="b-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
+      <button class="b3d txt b-cielo ini-ajustes" id="b-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
+    </div>
+  </section>
+
+  <!-- Modo libre 13.7: dificultad (5 emojis), nota, récord y Jugar -->
+  <section class="pant-menu" id="p-libre" hidden>
+    <h2>♾️ Modo libre</h2>
+    <p class="modo-grupo">Dificultad</p>
+    <div class="modo-fila dif-fila" id="dif-fila" role="group" aria-label="Dificultad"></div>
+    <p class="dif-nombre" id="dif-nombre"></p>
+    <p class="libre-nota">Mueve con ← → o A D, dispara con espacio o clic y usa un gorrito con G. En el celular arrastra el dedo para moverte y toca con otro dedo (o el botón 🔫) para disparar. Ganar aquí no da puntos al perfil: solo guarda tu récord.</p>
+    <p class="libre-record" id="libre-record"></p>
+    <div class="libre-jugar"><button class="b3d txt grande b-verde" id="btn-libre-jugar" type="button"><span class="b-ico">▶</span> Jugar</button></div>
+  </section>
+
+  <!-- Mejoras (propia de este juego; se abre desde el mapa) -->
+  <section class="pant-menu" id="p-mejoras" hidden>
+    <h2>🧢 Mejoras</h2>
+    <p>El gorro te hace volar sin que nada te toque. Gorro nivel <b id="m-nivel"></b>: vuelas <b id="m-vuelo"></b>.</p>
+    <p>Gorritos guardados: <b id="m-gorros">0</b>. Úsalos en la partida con la tecla G o el botón 🧢.</p>
+    <div class="col">
+      <button class="b3d txt grande b-oro" id="b-mejorar" type="button"><span class="b-ico">⬆️</span> <span id="t-mejorar"></span></button>
+      <button class="b3d txt grande b-verde" id="b-comprar" type="button"><span class="b-ico">🧢</span> <span id="t-comprar"></span></button>
+    </div>
+  </section>
+
+  <div class="escena" id="escena" hidden>
+    <div class="marco">
+      <canvas id="lienzo" class="lienzo" width="360" height="540"></canvas>
+      <div class="acciones" id="acciones" hidden>
+        <button id="btn-gorro" class="b3d txt chico b-azul" type="button" title="Usar un gorrito (G)">🧢 ×0</button>
+        <button id="btn-disparo" class="b3d txt chico b-rojo" type="button" title="Disparar (espacio o clic)">🔫 Disparar</button>
+      </div>
+      <!-- Fin de partida (sección 6): encima del marco, sin velo oscuro. El botón grande es siempre el primero -->
+      <div class="sobre-tablero" id="fin" hidden>
+        <div class="sobre-texto"><h2>¡Caíste!</h2><div id="estado"></div></div>
+        <button id="jugar" class="b3d txt grande b-verde" type="button">Jugar otra vez</button>
+        <div class="sobre-fila"><button id="cambiar" class="b3d txt b-cielo" type="button">⚙️ Cambiar dificultad</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="aviso" hidden></div>
+
+  <script type="module" src="juego-doodle.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>
