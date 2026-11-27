@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es" class="inmersivo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9a866">
+<title>Spider</title>
+<script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+<link rel="stylesheet" href="../compartido/estilos.css">
+<link rel="stylesheet" href="../compartido/inmersivo.css">
+<style>
+[hidden] { display: none !important; }
+.pantalla { position: fixed; inset: 0; }
+.pantalla[hidden] { display: none; }
+/* Inicio con mapa (ESTANDARES-juegos.md, sección 13): la pantalla de inicio, el Modo libre, la navegación cuadrada, la barra del nivel y los cuadros de datos
+   usan las clases de compartido/inmersivo.css (.pant-menu, .ini-menu, .modo-grupo, .modo-fila, .dif-fila, .libre-*, .barra-nivel, .cuadros-datos, .hud-der.columna). */
+.info-texto { margin: 0 0 14px; text-align: left; font-size: .9rem; line-height: 1.4; color: #e3e5ea; }
+.info-texto p { margin: 0 0 8px; color: inherit; text-shadow: none; }
+.info-texto ul { margin: 0 0 8px; padding-left: 18px; }
+/* La sesión puede tener un nombre largo: se recorta con «…». Sin sesión es tocable (abre el acceso con Google) */
+#sesion { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 30px; }
+#sesion:empty { display: none; }
+#sesion.tocable { cursor: pointer; }
+.libre-nota { min-height: 2.6em; }
+#c-estado { white-space: nowrap; }
+/* Mesa */
+/* Tablero = fila superior + mesa de columnas. La fila superior NO tiene fondo: son cartas como las de la partida, con los mismos límites
+   que las columnas (series terminadas desde el borde izquierdo de la 1.ª columna; el mazo, carta boca abajo, sobre la última columna).
+   Su alto y las medidas las ajusta juego-spider.js (medidas). */
+#tablero { position: absolute; left: 0; right: 0; top: calc(max(8px, env(safe-area-inset-top)) + 184px); bottom: 68px; display: flex; flex-direction: column; } /* a todo el ancho; 184 = barra del nivel + cuadros de datos en celular vertical */
+@media (min-width: 640px) { #tablero { top: calc(max(8px, env(safe-area-inset-top)) + 136px); } } /* en pantallas anchas la barra y los cuadros van en la fila de arriba */
+@media (orientation: landscape) and (max-height: 560px) { #tablero { left: calc(56px + 190px + 10px + env(safe-area-inset-left, 0px)); top: 52px; } } /* celular horizontal bajo: la barra y los cuadros van en una columna a la izquierda (190 px) */
+#barra { position: relative; flex: none; height: 56px; margin-bottom: 6px; }
+#series { position: absolute; inset: 0; pointer-events: none; }
+#mesa { position: relative; flex: 1; min-height: 0; }
+.fantasma { pointer-events: none; will-change: transform; }
+/* Brillo de la serie terminada: trazo delgado luminoso alrededor de cada carta (dura toda la animación) y chispas que se sueltan */
+.fantasma.brillo::after { content: ""; position: absolute; inset: -3px; border-radius: 9px; border: 2px solid #fff4a8; pointer-events: none;
+  box-shadow: 0 0 9px 2px rgba(255,214,64,.9), inset 0 0 6px rgba(255,214,64,.7); animation: brillar .6s ease-in-out infinite alternate; }
+@keyframes brillar { from { opacity: .6; } to { opacity: 1; } }
+.fantasma.apagando::after { animation: none; opacity: 0; transition: opacity .3s; }
+.chispa { position: absolute; z-index: 200; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, #ffe36a 55%, rgba(255,200,40,0) 75%); }
+.chispa.estrella { border-radius: 0; background: #fff3a8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.mazo { position: absolute; left: var(--x9, 0px); top: 0; width: var(--cw, 34px); height: var(--ch, 48px); padding: 0; cursor: pointer; touch-action: manipulation;
+  background: repeating-linear-gradient(45deg, #2b4d9b 0 4px, #3b63c4 4px 8px); border: 1px solid #14285c; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.4); } /* = una carta boca abajo de la partida */
+.mazo:active:not(:disabled) { transform: translateY(1px); }
+.mazo:disabled { opacity: .35; cursor: default; }
+.mazo:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.mazo-n { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); min-width: 20px; padding: 0 5px; font: 800 11px/16px system-ui, sans-serif; text-align: center; color: #fff; background: #1b1d22; border: 2px solid #fff; border-radius: 999px; }
+.col { position: absolute; top: 0; bottom: 0; }
+.hueco { position: absolute; left: 0; top: 0; border: 2px dashed var(--txt-fondo-suave); border-radius: 6px; opacity: .55; }
+.carta { position: absolute; left: 0; display: flex; justify-content: flex-start; align-items: flex-start; padding: 2px 3px; font-weight: 800; line-height: 1; color: #1b1d22; background: linear-gradient(180deg, #fff, #ecebe6); border: 1px solid #555; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.carta.roja { color: #c4261d; }
+.carta .pl { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; opacity: .85; }
+.carta.dorso { background: repeating-linear-gradient(45deg, #2b4d9b 0 4px, #3b63c4 4px 8px); border-color: #14285c; }
+.carta.sel { outline: 3px solid #ffb020; outline-offset: -1px; transform: translateY(-3px); z-index: 3; }
+/* Avisos sobre la mesa: recuadro ROJO delgado con triple parpadeo (tramo bloqueado), recuadro VERDE (pista de movimiento)
+   y «Repartir» en AMARILLO OSCURO cuando ya no quedan movimientos. Los recuadros no reciben toques. */
+.zona { position: absolute; pointer-events: none; opacity: 0; border: 2px solid #e0201b; border-radius: 8px; box-shadow: 0 0 5px rgba(224,32,27,.6); }
+.zona-mal { animation: triple .42s steps(1, end) 3 forwards; }
+@keyframes triple { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 0; } }
+.zona-pista { border-color: #16a34a; box-shadow: 0 0 8px rgba(22,163,74,.9); animation: pulso 1s ease-in-out infinite; }
+.zona-dest { border-style: dashed; }
+@keyframes pulso { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+.alerta-rep { outline: 4px solid #b8860b; outline-offset: 3px; animation: amarillo .8s ease-in-out infinite; }
+@keyframes amarillo { 50% { outline-color: rgba(184,134,11,.1); } }
+@media (prefers-reduced-motion: reduce) { .zona-mal, .zona-pista { animation: none; opacity: 1; } .alerta-rep { animation: none; } }
+.barra-inf { position: fixed; z-index: 5; bottom: max(14px, env(safe-area-inset-bottom)); left: 64px; right: 64px; display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; }
+.barra-inf > * { pointer-events: auto; }
+.chip small { margin-right: 4px; }
+/* Estrellas y metas al ganar un nivel (ventana sobre el tablero) */
+.estrellas { margin: 6px 0 2px; font-size: 2rem; letter-spacing: .12em; color: #ffd34d; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+.estrellas .no { color: #8d92a0; text-shadow: none; }
+.sobre-texto .meta { font-size: .85rem; color: #c9ccd3; }
+.sobre-texto .meta.ok { color: #fff4c2; }
+#toast { position: fixed; z-index: 8; left: 50%; bottom: 80px; transform: translateX(-50%); padding: 8px 16px; font-weight: 800; color: #fff; background: rgba(20,22,26,.9); border-radius: 999px; }
+#toast[hidden] { display: none; }
+</style>
+</head>
+<body class="inmersivo">
+<!-- Navegación cuadrada (13.3): 🎮 siempre; ☰ oculto en el inicio y en la vista principal del mapa -->
+<nav class="nav-juego cuadrada" aria-label="Navegación">
+  <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
+  <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+</nav>
+
+<!-- Arriba a la derecha, en columna: sesión y, debajo, monedas (en partida el chip de monedas pasa a la barra del nivel) -->
+<div class="hud hud-der columna" id="hud-sesion">
+  <span class="chip" id="sesion" title="Entrar con Google para guardar tus puntos"></span>
+  <span id="monedas-barra" class="chip chip-monedas" title="Tus monedas"><span class="moneda"></span><span id="monedas-n">0</span></span>
+</div>
+
+<!-- Pantalla de inicio (13.2): se ve UNA sola vez al abrir el juego. Nada vuelve a ella: «inicio» = abrir el mapa -->
+<div class="pant-menu" id="pantalla-inicio" hidden>
+  <div class="ini-menu">
+    <button class="b3d txt b-morado ini-libre" id="btn-inicio-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
+    <button class="b3d txt b-verde ini-jugar" id="btn-inicio-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
+    <button class="b3d txt b-azul ini-mapa" id="btn-inicio-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
+    <button class="b3d txt b-cielo ini-ajustes" id="btn-inicio-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
+  </div>
+</div>
+
+<!-- Modo libre (13.7): pantalla propia, no desplegable -->
+<main class="pant-menu" id="libre" hidden>
+  <h2>♾️ Modo libre</h2>
+  <p>Repartos al azar sin fin. No da monedas ni puntos.</p>
+  <span class="modo-grupo">Dificultad</span>
+  <div class="modo-fila dif-fila" id="dificultades" role="group" aria-label="Dificultad del reparto"></div>
+  <div class="dif-nombre" id="dif-nombre"></div>
+  <span class="modo-grupo">Palos</span>
+  <div class="modo-fila" id="palos" role="group" aria-label="Palos de la baraja"></div>
+  <p id="desc-dif" class="libre-nota"></p>
+  <div class="libre-record">🏆 Récord: <span id="mejores">–</span></div>
+  <div class="libre-jugar"><button class="b3d txt grande b-verde" id="b-jugar" type="button"><span class="b-ico">▶</span> Jugar</button></div>
+</main>
+
+<!-- Dentro de un nivel (13.6): chip de monedas + 🗺️ + botón verde con el nombre del nivel; debajo, tres cuadros azules -->
+<div class="barra-nivel" id="barra-nivel" hidden>
+  <button class="b3d b-azul btn-mapa" id="btn-mapa-juego" type="button" title="Mapa" aria-label="Mapa"><span class="b-ico">🗺️</span></button>
+  <button class="b3d txt b-verde nombre" id="barra-juego" type="button" title="Salir al mapa"><span id="nombre-nivel"></span></button>
+</div>
+<div class="cuadros-datos" id="cuadros-datos" hidden>
+  <div>Movimientos<b id="c-movs">0</b></div>
+  <div>Tiempo<b id="c-tiempo">0:00</b></div>
+  <div>Mejor tiempo<b id="c-mejor">–</b></div>
+</div>
+
+<section class="pantalla" id="juego" hidden aria-label="Partida">
+  <div id="tablero">
+    <div id="barra" aria-label="Series terminadas y mazo de repartos">
+      <div id="series" aria-hidden="true"></div>
+      <button class="mazo" id="b-repartir" type="button" title="Repartir" aria-label="Repartir una carta en cada columna"><span class="mazo-n" id="n-rep">5</span></button>
+    </div>
+    <div id="mesa"></div>
+  </div>
+  <div class="barra-inf">
+    <button class="b3d txt b-azul" id="b-deshacer" type="button"><span class="b-ico">↶</span> <span id="t-deshacer">Deshacer</span><span class="b-info" id="p-deshacer" hidden></span></button>
+    <button class="b3d txt b-oro" id="b-pista" type="button"><span class="b-ico">💡</span> <span id="t-pista">Pista</span><span class="b-info" id="p-pista" hidden></span></button>
+    <span class="chip" id="c-estado"></span>
+  </div>
+</section>
+<div id="toast" hidden role="status"></div>
+
+<!-- Ventana «Cómo se juega» -->
+<div id="info-fondo" class="pausa-fondo" hidden role="dialog" aria-modal="true" aria-label="Cómo se juega">
+  <div class="pausa-panel">
+    <h2>ℹ️ Cómo se juega</h2>
+    <div class="info-texto">
+      <p>Forma escaleras del mismo palo de K a A en las columnas; cada escalera completa se quita. Gana quien quita las 8 series.</p>
+      <ul>
+        <li>Toca un tramo de cartas y luego la columna donde quieres ponerlo. Solo se mueven tramos del mismo palo y en orden.</li>
+        <li>Una carta va sobre otra con un valor más alto (no importa el palo); en una columna vacía cabe cualquiera.</li>
+        <li>El mazo reparte una carta en cada columna (5 veces) y no se puede repartir si hay una columna vacía.</li>
+        <li>↶ Deshacer y 💡 Pista: en Fácil y Normal son gratis e ilimitados, y si pasas 15 segundos sin mover aparece una pista sola.</li>
+        <li>En Difícil y Experto son boosts de pago (monedas) con un tope por intento de nivel; en Maestro no hay deshacer y la pista es de pago.</li>
+        <li>La primera vez que pasas un nivel ganas monedas (más cuanto más difícil). Repetirlo no da monedas.</li>
+        <li>Cada nivel guarda tu mejor tiempo y tiene 3 estrellas: pasarlo, pasarlo en el tiempo del nivel y un reto que cambia de nivel en nivel. Las estrellas no dan monedas.</li>
+      </ul>
+      <p>Con 1 palo es lo más fácil; con 4, lo más difícil. En el Modo libre no hay monedas ni puntos, el deshacer es gratis (menos en «Maestro») y la pista también.</p>
+    </div>
+    <div class="pausa-opciones"><button id="info-ok" class="b3d txt b-verde" type="button">Entendido</button></div>
+  </div>
+</div>
+
+<script type="module" src="juego-spider.js"></script>
+<script type="module" src="../compartido/fondo-madera.js"></script>
+<script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>
