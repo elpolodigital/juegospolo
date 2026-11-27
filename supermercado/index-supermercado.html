@@ -1,0 +1,360 @@
+<!doctype html>
+<!-- Ruta: supermercado/index-supermercado.html -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Supermercado</title>
+  <meta name="theme-color" content="#d9a866" />
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <style>
+    /* El fondo (madera clara u oscura) lo pone compartido/fondo-madera.js: el juego no pone fondo propio en html/body */
+
+    /* Pantalla vertical 360×630 con franja libre arriba (104 px) para «🎮 Juegos» + «☰ Pausa», como el mapa de niveles estándar */
+    .inmersivo .escena { padding-top: calc(104px + env(safe-area-inset-top)); }
+    .inmersivo .marco {
+      aspect-ratio: 360 / 630;
+      width: min(100vw, calc((100vh - 104px - env(safe-area-inset-top)) * 360 / 630));
+      width: min(100vw, calc((100dvh - 104px - env(safe-area-inset-top)) * 360 / 630));
+      overflow: hidden; background: #efe3c8; border-radius: 16px;
+    }
+    .inmersivo .lienzo { display: block; }
+    /* En horizontal sobra ancho: el marco usa todo el alto y los botones quedan a los lados */
+    /* En horizontal (PC) la zona de visión es el DOBLE de ancha: 720×630 (en juego-supermercado.js, ANCHO_PC = 2) */
+    @media (min-aspect-ratio: 1/1) {
+      .inmersivo .escena { padding-top: 0; }
+      .inmersivo .marco { aspect-ratio: 720 / 630; width: min(100vw, calc(100vh * 720 / 630)); width: min(100vw, calc(100dvh * 720 / 630)); }
+      /* Los paneles siguen midiendo lo mismo que en vertical (la mitad del marco), centrados */
+      .mejoras, .objetivos { left: 25%; right: 25%; }
+      .adm { left: 25%; right: 25%; }
+      .conf { left: 25%; right: 25%; }
+    }
+
+    /* Marcadores: en filas a la derecha de «🎮 Juegos / ☰ Pausa» (esa esquina es de los botones fijos del estándar) */
+    .hud-info { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 122px); right: calc(max(8px, env(safe-area-inset-right)) + 52px); flex-wrap: wrap; gap: 6px; }
+    .hud-info .chip { padding: 0 10px; font-size: 14px; }
+    .hud-info .chip small { margin-right: 4px; font-size: 14px; }
+    .hud-info .moneda { font-size: 15px; }
+    @media (max-width: 400px) { .hud-info { gap: 4px; } .hud-info .chip { padding: 0 8px; font-size: 13px; } }
+    .nav-juego .b-ico { margin-right: 6px; }   /* aire entre el icono y el texto de «🎮 Juegos» y «☰ Pausa» */
+    /* Arriba a la derecha, en columna: ⏩ velocidad y, debajo, las herramientas de prueba */
+    .hud-der { flex-direction: column; align-items: flex-end; gap: 4px; }
+    .b-negro { --c1: #8a8f9c; --c2: #3c404a; --c3: #15171a; }
+
+    /* Selector de velocidad: x1 … x8 */
+    .vel-panel { position: fixed; z-index: 7; top: calc(max(8px, env(safe-area-inset-top)) + 50px); right: max(8px, env(safe-area-inset-right));
+      display: grid; grid-template-columns: repeat(4, auto); gap: 6px 8px; padding: 10px 10px 4px; background: #15171af2; border: 2px solid #3b3e46; border-radius: 14px; }
+    .vel-panel h3 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 14px; color: #fff; }
+    .vel-panel .b3d.txt { --t: 40px; min-width: 52px; padding: 0 8px; }
+
+    /* Paneles dentro del marco (neutros, sin azul) */
+    .mejoras, .adm, .conf { position: absolute; z-index: 3; color: #fff; background: #15171af2; border: 2px solid #3b3e46; border-radius: 14px; }
+    .mejoras h3, .adm h3 { margin: 0 0 2px; font-size: 15px; }
+    .oculto { display: none !important; }
+    .mej { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; font: inherit; font-size: 14px; text-align: left; color: #fff; cursor: pointer;
+      background: linear-gradient(180deg, #4a4f57, #2b2f35); border: 2px solid #15171a; border-left: 6px solid #8b93a0; border-radius: 12px;
+      box-shadow: 0 3px 0 #15171a, inset 0 2px 0 rgba(255,255,255,.18); transition: transform .07s, box-shadow .07s; }
+    .mej:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #15171a; }
+    .mej:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .mej b { white-space: nowrap; }
+    .mej:disabled { opacity: .45; }
+    /* color por tipo de mejora */
+    .grupo-t { margin-top: 4px; font-size: 13px; opacity: .85; }
+    .grupo-b { display: flex; gap: 6px; }
+    .grupo-b .mej { flex: 1; }
+
+    /* Zona de mejoras = computadora sobre un ESCRITORIO de madera: monitor con pantalla azul (la lista se desplaza dentro),
+       cuello y base, teclado, ratón y una taza. Los botones de la pantalla son cuadritos tipo «aplicación»:
+       la franja de color de arriba dice a qué sección pertenecen (azul empleados, verde verduras, rojo frutas, café granja, morado otras). */
+    .mejoras { left: 6px; right: 6px; bottom: 94px; max-height: 74%; display: flex; flex-direction: column; padding: 10px 10px 12px;
+      background: repeating-linear-gradient(90deg, rgba(70,35,8,.14) 0 2px, transparent 2px 11px), linear-gradient(180deg, #cf9755, #aa6b30);
+      border: 3px solid #5a3512; border-radius: 14px;
+      box-shadow: 0 9px 0 #5a3512, 0 16px 22px rgba(0,0,0,.5), inset 0 3px 0 rgba(255,228,175,.6); }
+    html.oscura .mejoras { background: repeating-linear-gradient(90deg, rgba(0,0,0,.2) 0 2px, transparent 2px 11px), linear-gradient(180deg, #74502e, #523519);
+      border-color: #2a190b; box-shadow: 0 9px 0 #2a190b, 0 16px 22px rgba(0,0,0,.6), inset 0 3px 0 rgba(255,210,150,.25); }
+    .mejoras::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 46px; height: 5px; transform: translateX(-50%);   /* tirador del cajón */
+      border-radius: 3px; background: linear-gradient(#f3d9a0, #c9a050); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+
+    .monitor { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 7px 8px;
+      background: linear-gradient(180deg, #e8ebf0, #b3b9c4); border: 2px solid #4d5462; border-radius: 12px;
+      box-shadow: 0 3px 0 #3d4350, inset 0 2px 0 rgba(255,255,255,.85); }
+    .mon-barra { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 5px; font-size: 13px; font-weight: 800; color: #2b3342; }
+    .mon-led { width: 8px; height: 8px; border-radius: 50%; background: #3ddc6a; border: 1px solid #1b7a39; box-shadow: 0 0 6px #5dff8a; }
+    .mon-pantalla { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; gap: 12px; padding: 9px 8px;
+      background: radial-gradient(120% 100% at 50% 0, #214063, #0d1726); border: 2px solid #05080d; border-radius: 8px; box-shadow: inset 0 0 18px rgba(80,160,255,.28), inset 0 0 0 1px rgba(255,255,255,.06); }
+    .mon-cuello { position: relative; flex: none; width: 40px; height: 9px; margin: 0 auto; background: linear-gradient(90deg, #9097a3, #d4d8df, #9097a3); border-left: 2px solid #4d5462; border-right: 2px solid #4d5462; }
+    .mon-cuello::after { content: ""; position: absolute; left: 50%; top: 100%; width: 104px; height: 7px; transform: translateX(-50%);
+      background: linear-gradient(180deg, #d4d8df, #8b919d); border: 2px solid #4d5462; border-radius: 5px 5px 8px 8px; box-shadow: 0 3px 0 rgba(0,0,0,.28); }
+    .escr-obj { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+    .teclado { position: relative; flex: 0 1 62%; height: 35px; border: 2px solid #6a6f78; border-radius: 6px;
+      background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(60,64,72,.55) 9px 11px), repeating-linear-gradient(0deg, transparent 0 9px, rgba(60,64,72,.55) 9px 11px), linear-gradient(180deg, #f1efe9, #cfcbc0);
+      box-shadow: 0 3px 0 #6a6f78, inset 0 1px 0 #fff; }
+    .teclado::after { content: ""; position: absolute; left: 28%; right: 28%; bottom: 2px; height: 8px; border: 1px solid #6a6f78; border-radius: 3px; background: linear-gradient(180deg, #f6f4ee, #d9d5ca); }
+    .raton { flex: none; width: 17px; height: 26px; border: 2px solid #6a6f78; border-radius: 9px 9px 11px 11px; background: linear-gradient(180deg, #f1efe9, #cfcbc0); box-shadow: 0 3px 0 #6a6f78, inset 0 -9px 0 -8px #6a6f78; position: relative; }
+    .raton::after { content: ""; position: absolute; left: 50%; top: 0; height: 9px; border-left: 2px solid #6a6f78; transform: translateX(-1px); }
+    .taza { font-size: 20px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(0,0,0,.3)); }
+    @media (max-height: 460px) { .mon-cuello, .escr-obj { display: none; } .mejoras { padding-bottom: 8px; } }
+
+    .sec { --ac: #8b93a0; }
+    #secEmp { --ac: #2f9bff; } #secVer { --ac: #3fcf4a; } #secFru { --ac: #f0483a; } #secGranja { --ac: #d9a066; } #secOtras { --ac: #a14df0; }
+    .sec h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 13px; color: #eaf4ff; text-shadow: 0 1px 0 #000; }
+    .sec h4::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--ac); box-shadow: 0 0 7px var(--ac); }
+    .mon-aviso { margin: 0 0 8px; font-size: 12px; color: #ffe08a; }
+    .rej { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 7px; }
+    /* En horizontal el marco es angosto: el escritorio pasa a 2 columnas para que los cuadritos sigan siendo legibles */
+    .mejoras { container-type: inline-size; }
+    @container (max-width: 300px) { .rej { grid-template-columns: repeat(2, 1fr); } }
+    .mejoras .mej { position: relative; aspect-ratio: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px;
+      padding: 8px 3px 4px; overflow: hidden; text-align: center; font-size: 9.5px; font-weight: 700; line-height: 1.1; color: #1d2535;
+      border: 2px solid #0b0c0e; border-radius: 12px;
+      background: linear-gradient(180deg, #f3f5fa, #c9d1e0);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 30%, #fff) 0, #f3f5fa 46%, #c9d1e0 100%);
+      box-shadow: 0 4px 0 #0b0c0e, inset 0 2px 0 rgba(255,255,255,.9), inset 0 -2px 0 rgba(0,0,0,.08); }
+    .mejoras .mej::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--ac); box-shadow: inset 0 -1px 0 rgba(0,0,0,.25); }
+    .mejoras .mej .ic { flex: none; font-style: normal; font-size: 22px; line-height: 1.1; white-space: nowrap; text-shadow: 0 2px 0 rgba(0,0,0,.16); }
+    /* rótulo (2 líneas como máximo, el resto se recorta; el texto completo está en el title) y, debajo y SIN taparlo, el precio */
+    .mejoras .mej span { flex: 1 1 0; min-height: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
+    .mejoras .mej b { flex: none; align-self: stretch; padding: 0; font-size: 10.5px; line-height: 14px; color: #5a3300; white-space: nowrap;
+      background: linear-gradient(180deg, #fff08c, #ffb020); border: 1px solid #a85d00; border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
+    .mejoras .mej b:empty { display: none; }
+    .mejoras .mej.hecho { border-color: #14531d; }
+    .mejoras .mej.hecho b { color: #0d4d16; background: linear-gradient(180deg, #b6f7a6, #3fcf4a); border-color: #1d7f2a; }
+    .mejoras .mej:hover:not(:disabled) { filter: brightness(1.06); }
+    .mejoras .mej:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #0b0c0e, inset 0 2px 0 rgba(255,255,255,.7); }
+    .mejoras .mej:disabled { opacity: .85; filter: grayscale(.75) brightness(.78); }
+    .mejoras .mej.hecho:disabled { opacity: 1; filter: none; }
+
+    .adm { top: 8px; left: 8px; right: 8px; max-height: 85%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; font-size: 14px; z-index: 4; }
+    .adm label { display: flex; align-items: center; gap: 8px; }
+    .adm input[type=checkbox] { width: 18px; height: 18px; }
+
+    .conf { left: 10px; right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; text-align: center; font-size: 14px; line-height: 1.35; }
+    .conf.abajo { bottom: 66px; }   /* sobre las esquinas reservadas de 🌙 (izq.) y ⛶ (der.) */
+    .conf p { margin: 0; }
+    .conf .fila { display: flex; gap: 10px; margin-bottom: 5px; }
+
+    /* Pantalla de inicio: el texto largo se desplaza dentro de la caja y el botón queda fijo abajo */
+    .ovl { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 20px 0; text-align: center; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; color: #fff; background: #101114f2; }
+    .ovl h2 { margin: 0; font-size: 28px; }
+    .ovl p { margin: 0; max-width: 34ch; line-height: 1.4; font-size: 14px; }
+    .ovl .jugar { position: sticky; bottom: 0; margin-top: auto; padding: 10px 0 16px; width: 100%; display: flex; justify-content: center; background: linear-gradient(180deg, #101114 0, #101114 100%); }
+    .ovl .jugar .b3d { --t: 48px; font-size: 18px; }
+
+    /* Menú de inicio: Nueva partida / Continuar / Niveles, y lista de las 10 partidas guardadas */
+    .menu-ini, .menu-part { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; flex: 1 1 auto; }
+    .menu-ini { justify-content: center; padding-bottom: 24px; }
+    .menu-botones { width: 100%; max-width: 270px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+    .menu-botones .b3d.txt { --t: 54px; width: 100%; font-size: 18px; margin-bottom: 5px; }
+    .menu-botones .b3d .b-ico { margin-right: 8px; }
+    .menu-nota { display: block; min-height: 1.3em; color: #b0b4bd; font-size: 12px; line-height: 1.3; }
+    .menu-part h2 { font-size: 24px; }
+    .lista-partidas { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+    .fila-part { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: linear-gradient(180deg, #3a3d45, #22242a); border: 2px solid #121316; border-radius: 14px;
+      box-shadow: 0 3px 0 #0c0d0f, inset 0 2px 0 rgba(255,255,255,.12); }
+    .fila-part.ultima { border-color: #ffb020; }
+    .fila-part.vacia { opacity: .6; }
+    .fp-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .fp-info b { font-size: 15px; }
+    .fp-info small { color: #b0b4bd; font-size: 12px; line-height: 1.25; }
+    .fila-part .b3d { margin-bottom: 5px; }
+    .fila-part .b3d.txt { padding: 0 10px; font-size: 13px; }
+    .fila-part .b3d .b-ico { margin-right: 4px; }
+
+    /* Modo niveles: cuadro de metas arriba del juego (dentro del marco; deja pasar los toques al juego) y cartel de victoria */
+    .objetivos { position: absolute; z-index: 2; top: 6px; left: 6px; right: 6px; padding: 6px 8px 7px; font-size: 12px; line-height: 1.3; color: #fff; pointer-events: none;
+      background: #15171acc; border: 2px solid #3b3e46; border-radius: 12px; }
+    .objetivos h4 { margin: 0 0 4px; font-size: 12px; color: #ffd24d; }
+    .obj { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; padding: 1px 0; }
+    .obj-ic { flex: none; width: 18px; text-align: center; font-size: 14px; }
+    .obj-tx { font-weight: 800; }
+    .obj-pasos { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: auto; }
+    .paso { opacity: .65; white-space: nowrap; }
+    .paso.ok { opacity: 1; color: #9dffb0; }
+    .obj.hecho .obj-tx { color: #9dffb0; }
+    .obj-resta { margin-top: 3px; font-size: 11px; color: #ffb4a8; }
+    .ovl .menu-botones .b3d[hidden] { display: none; }
+
+    /* Pestañas de la computadora: 4 cuadritos en fila (la mitad de grandes que los botones de mejora) */
+    .pestanas { display: flex; align-items: center; gap: 8px; padding: 0 4px 7px; }
+    .pest { --ac: #8b93a0; position: relative; flex: none; width: 34px; height: 34px; padding: 4px 0 0; overflow: hidden; font-size: 17px; line-height: 1; cursor: pointer;
+      border: 2px solid #0b0c0e; border-radius: 9px;
+      background: linear-gradient(180deg, #f3f5fa, #c9d1e0);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 30%, #fff) 0, #f3f5fa 46%, #c9d1e0 100%);
+      box-shadow: 0 3px 0 #0b0c0e, inset 0 2px 0 rgba(255,255,255,.9); transition: transform .07s, box-shadow .07s; }
+    .pest::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--ac); }
+    .pest[aria-selected="true"] { transform: translateY(2px); box-shadow: 0 1px 0 #0b0c0e, 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.6), inset 0 2px 0 rgba(255,255,255,.7); }
+    .pest:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .pest[data-p="0"] { --ac: #ffb020; } .pest[data-p="1"] { --ac: #2f9bff; } .pest[data-p="2"] { --ac: #d9a066; } .pest[data-p="3"] { --ac: #a14df0; }
+    .pest-nombre { flex: 1 1 0; min-width: 0; font-size: 12px; font-weight: 800; line-height: 1.15; color: #2b3342; }
+    #secPers { --ac: #ffb020; } #secEst { --ac: #d9a066; }
+    /* Botón de empleado: el trabajador (grande) y, pegado, el producto que lleva (más chico) */
+    .mejoras .mej .ic.dos { display: flex; align-items: flex-end; justify-content: center; }
+    .mejoras .mej .ic.dos .tra { font-size: 21px; }
+    .mejoras .mej .ic.dos .prod { margin-left: -4px; font-size: 15px; }
+  </style>
+</head>
+<body class="inmersivo" data-pantalla-auto>
+  <!-- Botones fijos del estándar (compartido/inmersivo.css): 🎮 Juegos y ☰ Pausa arriba a la izquierda. 🌙/☀️ y ⛶ los crean fondo-madera.js y pantalla-completa.js -->
+  <nav class="nav-juego">
+    <a class="b3d txt b-azuloscuro" href="../" aria-label="Volver al portal" title="Volver al portal"><span class="b-ico">🎮</span> Juegos</a>
+    <button class="b3d txt b-gris" id="btnMenu" type="button" hidden><span class="b-ico">☰</span><span id="btnMenuTxt">Pausa</span></button>
+  </nav>
+  <div class="hud hud-info">
+    <span class="chip chip-monedas" title="Dinero"><span class="moneda"></span><b id="dinero">0</b></span>
+    <span class="chip" title="Lo que cargas"><small>🧤</small><b id="carga">0/3</b></span>
+    <span class="chip" title="Estantería"><small>🗄️</small><b id="estante">0/5</b></span>
+    <span class="chip" title="Clientes"><small>🧍</small><b id="clientes">0/3</b></span>
+  </div>
+  <div class="hud hud-der">
+    <button class="b3d chico b-verde" id="noRecBtn" type="button" aria-pressed="false" aria-label="Recoger automáticamente: activado" title="Recoger automáticamente: activado (toca para dejar de recoger)"><span class="b-ico">🧤</span><span class="b-info" id="noRecInfo">SÍ</span></button>
+    <button class="b3d chico b-gris" id="velBtn" type="button" aria-label="Velocidad del tiempo" title="Velocidad del tiempo" aria-haspopup="true" aria-expanded="false"><span class="b-ico">⏩</span><span class="b-info" id="velInfo">x1</span></button>
+    <button class="b3d chico b-verde" id="dineroBtn" type="button" hidden aria-label="Sumar dinero" title="Sumar dinero"><span class="b-ico">💰</span></button>
+    <button class="b3d chico b-negro" id="admBtn" type="button" hidden aria-label="Admin" title="Admin"><span class="b-ico">⚙️</span></button>
+  </div>
+  <div class="vel-panel oculto" id="velPanel" role="group" aria-label="Velocidad del tiempo">
+    <h3>⏩ Velocidad del tiempo</h3>
+  </div>
+
+  <div class="escena">
+    <div class="marco" id="tablero">
+      <canvas id="lienzo" class="lienzo"></canvas>
+      <!-- Metas del nivel (solo en el modo niveles; lo rellena el juego) -->
+      <div class="objetivos oculto" id="objetivos" aria-live="polite"></div>
+
+      <!-- Computadora de mejoras sobre un escritorio: de arriba abajo, empleados, verduras, frutas, granja y lo demás. Los botones los rellena el juego -->
+      <div class="mejoras oculto" id="mejoras">
+        <div class="monitor">
+        <div class="mon-barra"><span>💻 Mejoras</span><i class="mon-led"></i></div>
+        <div class="pestanas" role="tablist" aria-label="Secciones de la computadora">
+          <button class="pest" type="button" role="tab" data-p="0" aria-label="Mejoras personales" title="Mejoras personales">🏃</button>
+          <button class="pest" type="button" role="tab" data-p="1" aria-label="Empleados" title="Empleados">👷</button>
+          <button class="pest" type="button" role="tab" data-p="2" aria-label="Estanterías" title="Estanterías">🗄️</button>
+          <button class="pest" type="button" role="tab" data-p="3" aria-label="Más mejoras" title="Más mejoras">🛠️</button>
+          <span class="pest-nombre" id="pestNombre"></span>
+        </div>
+        <div class="mon-pantalla">
+          <!-- pestaña 1: mejoras personales -->
+          <div class="sec" id="secPers" data-tab="0"><h4>🏃 Mejoras personales</h4>
+            <div class="rej" id="rejPers">
+              <button class="mej" id="mejCarga" type="button"><span></span><b></b></button>
+              <button class="mej" id="mejVelocidad" type="button"><span></span><b></b></button>
+            </div></div>
+          <!-- pestaña 2: empleados (cajeros y los de cada verdura/fruta) -->
+          <div class="sec" id="secEmp" data-tab="1"><h4>👷 Cajeros y niveles</h4>
+            <div class="rej" id="rejEmp"><button class="mej" id="mejEmpleado" type="button"><span></span><b></b></button></div></div>
+          <div class="sec" id="secVer" data-tab="1" hidden><h4>🥦 Verduras</h4><div class="rej" id="rejVer"></div></div>
+          <div class="sec" id="secFru" data-tab="1" hidden><h4>🍎 Frutas</h4><div class="rej" id="rejFru"></div></div>
+          <!-- pestaña 3: estanterías (comprar una nueva y subir de nivel cada una) -->
+          <div class="sec" id="secEst" data-tab="2"><h4>🗄️ Estanterías</h4>
+            <div class="rej" id="rejEst"><button class="mej" id="mejEstante" type="button"><span></span><b></b></button></div></div>
+          <!-- pestaña 4: lo demás -->
+          <div class="sec" id="secGranja" data-tab="3"><h4 id="titGranja"></h4><div class="rej" id="rejGranja"></div></div>
+          <div class="sec" id="secOtras" data-tab="3"><h4>🛠️ Edificio, patio, cajas y entradas</h4>
+            <div class="mon-aviso" id="titPatio" hidden></div>
+            <div class="rej" id="rejOtras">
+              <button class="mej" id="mejEdDer" type="button"><span></span><b></b></button>
+              <button class="mej" id="mejPatDer" type="button"><span></span><b></b></button>
+            </div></div>
+        </div>
+        </div>
+        <div class="mon-cuello" aria-hidden="true"></div>
+        <div class="escr-obj" aria-hidden="true"><span class="taza">☕</span><div class="teclado"></div><div class="raton"></div></div>
+      </div>
+
+      <div class="adm oculto" id="adm">
+        <h3>⚙️ Admin (para pruebas)</h3>
+        <label><input type="checkbox" id="admDinero" /> 💰 Dinero infinito</label>
+        <label><input type="checkbox" id="admRapido" /> ⚡ Producción instantánea</label>
+        <label><input type="checkbox" id="admAuto" /> 🔓 Empezar con todo desbloqueado</label>
+        <button class="mej" id="admMas" type="button"><span>➕ Sumar dinero</span><b>+$1000</b></button>
+        <button class="mej" id="admTodo" type="button"><span>🔓 Desbloquear todo ahora</span><b></b></button>
+        <button class="mej" id="admReiniciar" type="button"><span>🔄 Reiniciar partida</span><b></b></button>
+      </div>
+
+      <div class="conf abajo oculto" id="confirmar">
+        <p id="confTxt"></p>
+        <div class="fila">
+          <button class="b3d txt b-verde" id="confSi" type="button"><span class="b-ico">✅</span> Comprar</button>
+          <button class="b3d txt b-gris" id="confNo" type="button"><span class="b-ico">🚫</span> Ahora no</button>
+        </div>
+      </div>
+      <div class="conf abajo oculto" id="colocar">
+        <p id="colTxt"></p>
+        <div class="fila">
+          <button class="b3d txt b-verde" id="colSi" type="button">✓ Colocar aquí</button>
+          <button class="b3d txt b-rojo" id="colNo" type="button">✕ Cancelar</button>
+        </div>
+      </div>
+
+      <div class="conf abajo oculto" id="tirar">
+        <p id="tirarTxt"></p>
+        <div class="fila">
+          <button class="b3d txt b-rojo" id="tirarSi" type="button"><span class="b-ico">🗑️</span> Tirar</button>
+          <button class="b3d txt b-gris" id="tirarNo" type="button"><span class="b-ico">🚫</span> Ahora no</button>
+        </div>
+      </div>
+
+      <!-- Menú de inicio: Nueva partida / Continuar (modo infinito, 10 partidas) / Niveles (mapa estándar de compartido/mapa-niveles.js). Las instrucciones están en ☰ Pausa → ℹ️ Info -->
+      <div class="ovl" id="ovl">
+        <div class="menu-ini" id="menuInicio">
+          <h2>🛒 Supermercado</h2>
+          <p>Cultiva, cría animales, llena estanterías y atiende clientes. Tu partida se guarda sola.</p>
+          <div class="menu-botones">
+            <button class="b3d txt b-verde" id="btnNueva" type="button"><span class="b-ico">🆕</span> Nueva partida</button>
+            <button class="b3d txt b-azul" id="btnContinuar" type="button"><span class="b-ico">▶️</span> Continuar</button>
+            <button class="b3d txt b-gris" id="btnNiveles" type="button"><span class="b-ico">🗺️</span> Niveles</button>
+            <small class="menu-nota" id="menuNota"></small>
+          </div>
+        </div>
+        <div class="menu-part" id="menuPartidas" hidden>
+          <h2 id="partTitulo">Partidas</h2>
+          <p id="partAyuda"></p>
+          <div class="lista-partidas" id="listaPartidas"></div>
+          <div class="jugar"><button class="b3d txt b-azul" id="partVolver" type="button"><span class="b-ico">⬅️</span> Volver</button></div>
+        </div>
+      </div>
+
+      <div class="ovl oculto" id="info">
+        <h2>ℹ️ Info</h2>
+        <p>Tu tienda está vacía. Camina hasta la estantería y el jardín para comprarlos. Lo que crece en el jardín lo recoges solo al acercarte (al empezar llevas hasta 3; cada mejora 🧤 te deja llevar una más). Cada jardín comprado puede tener su empleado 🧑‍🌾, que lleva lo maduro a la estantería por ti, y hay 31 productos de jardín en total (verduras 🌿🌽🥦🥬🧄🌵 y frutas 🍎🍌🍇🍑🍍…), cada uno con su jardín, su estantería (caben 5) y su empleado. Los clientes toman sus productos y van a la caja: cobra parándote junto a ella o contrata a un empleado en la computadora de mejoras 💻. Las estanterías de jitomates y de zanahorias son fijas; en las estanterías extra, toca el botón ↻ para elegir qué producto llevan.</p>
+        <p>💻 La computadora de mejoras está pegada al muro de la izquierda, abajo: párate en su alfombra y se abre. 🗑️ El bote de basura está junto a la entrada: si llevas algo que no quieres, acércate y te pregunta si lo tiras. La computadora tiene 4 pestañas (los cuadritos de arriba): 🏃 mejoras personales (llevar más cosas y caminar más rápido), 👷 empleados (los cajeros con sus 50 niveles y un empleado por cada verdura o fruta, con el dibujo del trabajador y de su producto), 🗄️ estanterías (compra una nueva y sube de nivel cada una hasta 5 veces: cada nivel le da 5 espacios más) y 🛠️ lo demás (granja, edificio 🏗️, patio 🌱, cajas 🧾 y entradas 🚪).</p>
+        <p>Puedes ampliar por separado el edificio (+4 estanterías) y el patio (+6 jardines), cada uno hacia la izquierda o la derecha. Si el patio se llena, ampliarlo es lo que te deja seguir. La pantalla no cambia de tamaño: la cámara te sigue.</p>
+        <p>Las cajas y las entradas nuevas las colocas donde quieras: camina hasta el sitio y toca «Colocar aquí». Cada jardín que desbloquees permite un cliente más a la vez. Al pararte sobre un jardín te preguntará si quieres comprarlo.</p>
+        <p>🐄 En la computadora también puedes comprar la granja ($1000): un terreno al norte del patio con gallinas, vacas, pollos, reses y cerdos que dan huevo, leche, pollo, res y tocino.</p>
+        <p>⏩ El botón de arriba a la derecha acelera el tiempo de x1 a x8. ☰ Pausa detiene el juego.</p>
+        <p>💾 Puedes tener hasta 10 partidas. Cada una se guarda sola cada 10 segundos, al abrir ☰ Pausa, al salir y al cerrar la página. En «Continuar» eliges cuál abrir (o la borras); si las 10 están llenas, «Nueva partida» te deja reemplazar una.</p>
+        <div class="jugar"><button class="b3d txt b-azul" id="infoVolver" type="button"><span class="b-ico">⬅️</span> Volver</button></div>
+      </div>
+
+      <!-- Modo niveles: cartel al cumplir todas las metas -->
+      <div class="ovl oculto" id="nivelFin">
+        <div class="menu-ini">
+          <h2>🎉 ¡Nivel completado!</h2>
+          <p id="finTexto"></p>
+          <div class="menu-botones">
+            <button class="b3d txt b-verde" id="finSiguiente" type="button" hidden><span class="b-ico">▶️</span> Siguiente nivel</button>
+            <button class="b3d txt b-azul" id="finRepetir" type="button"><span class="b-ico">🔁</span> Jugar otra vez</button>
+            <button class="b3d txt b-gris" id="finMapa" type="button"><span class="b-ico">🗺️</span> Volver al mapa</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modo niveles: botón ℹ️ Info del mapa -->
+      <div class="ovl oculto" id="infoNiveles">
+        <h2>ℹ️ Niveles</h2>
+        <p>Cada estado de México tiene 10 niveles, y cada país del mundo también. Toca un estado del mapa para ver sus niveles; se abren en orden.</p>
+        <p>Cada nivel empieza desde cero y trae sus propias metas (se ven arriba del juego) y, a veces, cosas que no se pueden hacer: por ejemplo, sin ampliar el edificio ni el patio y sin comprar la granja. Cuando cumples todas las metas, el nivel termina.</p>
+        <p>El avance de un nivel no se guarda: si sales, lo empiezas de nuevo. Lo que sí se guarda son los niveles que ya completaste. Tu partida del modo infinito no se toca.</p>
+        <p>Al completar todos los estados de México se abre el mapa del mundo.</p>
+        <div class="jugar"><button class="b3d txt b-azul" id="infoNivVolver" type="button"><span class="b-ico">⬅️</span> Volver</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="juego-supermercado.js?v=22"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
+</body>
+</html>

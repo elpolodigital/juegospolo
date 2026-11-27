@@ -1,0 +1,10 @@
+## 1) Fila nueva para la tabla «Mapa de archivos»
+
+| `torrepasteles/index-torrepasteles.html`, `torrepasteles/juego-torrepasteles.js`, `torrepasteles/logica-torrepasteles.js`, `torrepasteles/README-torrepasteles.md` | Juego «Torre de pasteles» (id `torrepasteles`, estilo apilar pasteles de Talking Angela). Por ahora: menú principal con el mapa estándar de México y del mundo (`compartido/mapa-niveles.js`, 22 600 niveles por crear), «♾️ Partida libre» como primer botón con 5 dificultades y récord de pisos, y el sistema de estrellas (3 doradas + 3 moradas ocultas), monedas (15 a 40, una sola vez por nivel) y boosts (agrandar pastel 100, precisión mejorada). `logica-torrepasteles.js` son solo las reglas (sin `document`); `iniciarPartida(dif)` es el punto donde entrará la partida. Datos en `localStorage` `torrepasteles_datos_v1` |
+
+## 2) Nota para la sección «Estado»
+
+- Torre de pasteles (11 nov 2026, `sw.js` `VERSION` = 160): hecho el menú principal con el estándar inmersivo, mapa de 22 600 niveles sin niveles todavía, Partida libre con 5 dificultades e Info, y el sistema de estrellas, monedas y boosts. La lógica se probó en Node (estrellas por pisos, monedas de 15 a 40, sin doble cobro por nivel, compra y uso de boosts, datos corruptos) y la pantalla en un navegador de escritorio (menú, resultado, compra, recarga); NO se ha probado en celular. Los umbrales de estrellas, el precio de «Precisión mejorada» (50) y el factor de «Agrandar pastel» son provisionales. `compartido/mapa-niveles.js` gana la opción `botonesAntes` (los demás juegos no cambian). Pendiente: la partida, reglas de cada dificultad, niveles, imagen de tarjeta (`imagenes/torrepasteles.webp` y `ARCHIVOS` de `sw.js`), puntos del perfil y sincronizar con la cuenta.
+
+## 3) Cambio en «compartido/mapa-niveles.js»
+Se agregó la opción `botonesAntes: [{ icono, texto, clase, fn }]` (2 líneas: una en el comentario de uso y un `for` en `vistaMexico()` antes de `botonContinuar()`). Es opcional: sin ella el mapa se ve igual que siempre.
