@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Ruta: paperio/index-paperio.html — MODO INMERSIVO -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Paperio</title>
+  <meta name="theme-color" content="#d9a866" />
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <!-- Instalar SOLO este juego: manifest e iconos propios (no los del portal) y service worker propio (sw-paperio.js, lo registra juego-paperio.js) -->
+  <link rel="manifest" href="manifest-paperio.webmanifest" />
+  <link rel="apple-touch-icon" href="icono-180-paperio.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Paperio" />
+  <script>
+    // Chrome avisa que se puede instalar con «beforeinstallprompt», a veces ANTES de que cargue el módulo del juego: se guarda aquí para el botón «Instalar».
+    window.__pwa = { evento: null };
+    addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__pwa.evento = e; });
+  </script>
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" /> <!-- DESPUÉS de estilos.css -->
+  <style>
+    /* Juego de ventana completa: el lienzo ocupa toda la pantalla y los menús se abren encima */
+    #escena { position: fixed; inset: 0; }
+    #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+    /* Marcadores arriba a la izquierda, DEBAJO de «🎮 Portal de Juegos» y «☰» (zona reservada ≈ 190 × 92). Arriba a la derecha el lienzo dibuja el top 5 */
+    .hud-izq.datos { top: calc(max(8px, env(safe-area-inset-top)) + 96px); flex-wrap: wrap; gap: 5px; max-width: calc(100vw - 210px); }
+    .datos .chip { height: 26px; padding: 0 9px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    /* Abajo a la izquierda queda libre para 🌙/☀️ (56 × 60): los boosts empiezan 64 px adentro */
+    .hud-abajo { align-items: flex-end; left: calc(max(10px, env(safe-area-inset-left)) + 64px); }
+    #boosts { display: flex; gap: 8px; }
+    /* 👤 Iniciar sesión: arriba a la derecha, solo en el menú principal */
+    #hudSesion .b3d.txt { --t: 40px; font-size: 14px; }
+
+    /* Pantalla de Modo libre: cubren el juego y dejan libres las franjas de los botones flotantes */
+    #libre { position: absolute; inset: 0; display: flex; overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+      padding: calc(100px + env(safe-area-inset-top, 0px)) 12px calc(64px + env(safe-area-inset-bottom, 0px)); }
+    #libre { z-index: 3; background: rgba(16, 17, 20, .55); }
+    .panel { width: 100%; max-width: 380px; margin: auto; padding: 14px 16px; text-align: center; background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 18px; box-shadow: 0 6px 0 #0c0d0f; }
+    .panel h1, .panel h2 { margin: 0 0 6px; font-size: 1.5rem; }
+    .panel p { margin: 0 0 10px; font-size: .85rem; color: var(--suave); line-height: 1.35; }
+    .grupo-dif { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 10px; }
+    .grupo-dif .b3d.txt { --t: 44px; }
+    #libreRecord { margin: 0 0 12px; font-weight: 800; color: var(--texto); }
+    #libre .b3d.grande { --t: 58px; display: flex; width: 100%; font-size: 17px; }
+
+    /* Fin de nivel SOBRE el tablero (sección 6 de los estándares): sin velo que lo tape; los estilos .sobre-* vienen de inmersivo.css */
+    #finDatos { margin: 4px 0 0; padding: 0; list-style: none; line-height: 1.5; font-size: .95rem; }
+    #finDatos b { color: var(--texto); }
+
+    .menu-caja { width: 100%; max-width: 480px; margin: auto; }
+    .estrella { display: inline-block; animation: arcoiris 1.4s linear infinite; }
+    @keyframes arcoiris { from { filter: hue-rotate(0deg) saturate(2.2) drop-shadow(0 0 3px #fff); } to { filter: hue-rotate(360deg) saturate(2.2) drop-shadow(0 0 3px #fff); } }
+    @media (prefers-reduced-motion: reduce) { .estrella { animation: none; } }
+
+    /* Avisos dentro de la página (en vez de alert(), que saca de la pantalla completa) */
+    #aviso { position: fixed; z-index: 30; top: calc(100px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 8px 14px; text-align: center; font-weight: 700;
+      background: rgba(16, 17, 20, .95); border: 2px solid var(--borde); border-radius: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+    #aviso.ver { opacity: 1; }
+  </style>
+</head>
+<body class="inmersivo" data-pantalla-auto>
+  <!-- Marcadores flotantes (solo mientras se juega) -->
+  <div class="hud hud-izq datos" id="hudDatos" hidden>
+    <span class="chip" id="stNivel" title="Nivel">Nv 1</span>
+    <span class="chip" id="stTerr" title="Territorio">▦ 0 %</span>
+    <span class="chip" id="stBajas" title="Bajas">☠ 0</span>
+    <span class="chip" id="stMejor" title="Mejor territorio">🏆 0 %</span>
+    <span class="chip chip-monedas" id="stMonedas" title="Monedas"><span class="moneda"></span><span>0</span></span>
+  </div>
+  <!-- Navegación estándar de todos los juegos (arriba a la izquierda) -->
+  <nav class="nav-juego cuadrada" aria-label="Navegación">
+    <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
+    <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Pausa" aria-label="Pausa" hidden><span class="b-ico">☰</span></button>
+  </nav>
+  <!-- 👤 Sesión: arriba a la derecha, última cosa del menú principal -->
+  <div class="hud hud-der columna" id="hudSesion">
+    <button class="b3d txt b-azul" id="sesion" type="button" title="Iniciar sesión con Google"><span class="b-ico">👤</span> Iniciar sesión</button>
+  </div>
+  <!-- Boosts de la partida (no hay en el Modo libre) -->
+  <div class="hud hud-abajo">
+    <div id="boosts" hidden>
+      <button class="b3d b-oro" id="usarInvenc" type="button" title="Invencible (tecla 1)" aria-label="Activar Invencible (tecla 1)"><span class="b-ico estrella" aria-hidden="true">⭐</span><span class="b-info" id="nInvenc">×0</span></button>
+      <button class="b3d b-azul" id="usarVeloz" type="button" title="Velocidad doble (tecla 2)" aria-label="Activar Velocidad doble (tecla 2)"><span class="b-ico" aria-hidden="true">⚡</span><span class="b-info" id="nVeloz">×0</span></button>
+    </div>
+  </div>
+
+  <div id="escena">
+    <canvas id="lienzo" aria-label="Paperio: mantén pulsado y arrastra para moverte"></canvas>
+    <div class="pant-menu" id="inicio"> <!-- inicio con mapa (ESTANDARES 13.2): se ve una sola vez; sin título ni velo -->
+      <div class="ini-menu">
+        <button class="b3d txt b-morado ini-libre" id="btnLibre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
+        <button class="b3d txt b-verde ini-jugar" id="btnJugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
+        <button class="b3d txt b-azul ini-mapa" id="btnMapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
+        <button class="b3d txt b-cielo ini-ajustes" id="btnAjustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
+      </div>
+    </div>
+    <div id="libre" hidden> <!-- ♾️ Modo libre: dificultad, nota, récord y Jugar -->
+      <div class="panel">
+        <h2>♾️ Modo libre</h2>
+        <p>Un mundo grande contra los rivales. Elige la dificultad.</p>
+        <div class="grupo-dif" id="libreDif" role="group" aria-label="Dificultad"></div>
+        <p id="libreNota"></p>
+        <p id="libreRecord"></p>
+        <button class="b3d txt grande b-verde" id="libreJugar" type="button"><span class="b-ico">▶</span> Jugar</button>
+      </div>
+    </div>
+  </div>
+  <!-- Fin de nivel sobre el tablero: «Siguiente nivel ▶» primero y grande; los demás botones en la fila de abajo -->
+  <div class="sobre-tablero" id="fin" hidden>
+    <div class="sobre-texto">
+      <h2 id="finTitulo">Paperio</h2>
+      <ul id="finDatos"></ul>
+    </div>
+    <button class="b3d txt grande b-verde" id="finPrincipal" type="button">Siguiente nivel ▶</button>
+    <div class="sobre-fila" id="finFila"></div>
+  </div>
+  <div id="aviso" role="status"></div>
+  <script type="module" src="juego-paperio.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>

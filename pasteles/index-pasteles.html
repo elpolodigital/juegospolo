@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Ruta: pasteles/index-pasteles.html -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Pasteles en la banda</title>
+  <meta name="theme-color" content="#2a1530" />
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <style>
+    html.inmersivo { --fondo-juego: #2a1530; }
+    .b-rosa { --c1: #ffd0e6; --c2: #ff6fae; --c3: #a8346c; }
+    #velo { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      padding: 14px; text-align: center; overflow: auto; background: rgba(34, 14, 40, .9); z-index: 3; }
+    #velo h2 { margin: 0; font-size: clamp(1.2rem, 4vw, 1.8rem); }
+    #velo p { margin: 0; max-width: 460px; color: var(--suave); font-size: .95rem; }
+    .nivs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 10px; max-width: 460px; width: 100%; }
+    .nivs .b3d { --t: 50px; width: 100%; flex-direction: column; font-size: 16px; font-weight: 800; line-height: 1; padding-top: 4px; }
+    .nivs .b3d small { font-size: 9px; letter-spacing: -1px; min-height: 10px; }
+    .fila { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  </style>
+</head>
+<body class="inmersivo">
+  <div class="escena">
+    <div class="marco">
+      <canvas id="lienzo" class="lienzo" width="640" height="480" aria-label="Banda de pasteles"></canvas>
+      <div id="velo"></div>
+    </div>
+  </div>
+  <div class="hud hud-izq">
+    <a class="b3d chico b-gris" href="../index.html" aria-label="Volver al portal"><span class="b-ico">←</span></a>
+    <span class="chip" id="chNivel"></span>
+    <span class="chip" id="chPts"></span>
+  </div>
+  <div class="hud hud-der">
+    <span class="chip" id="chPed"></span>
+    <span class="chip" id="chVidas"></span>
+  </div>
+  <script type="module" src="juego-pasteles.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>
