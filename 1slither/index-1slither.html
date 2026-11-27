@@ -30,6 +30,7 @@
     /* Arriba a la derecha: Largo y Récord solo en partida; «👤 Iniciar sesión» solo en el menú principal (siempre el último de la fila) */
     body:not([data-estado="jugando"]):not([data-estado="fin"]):not([data-estado="listo"]) .hud-der .chip { display: none; }
     body:not([data-estado="menu"]) #btn-sesion { display: none; }
+    .hud-der .chip:empty { display: none; }   /* sin texto todavía (antes de que cargue el juego) no se dibuja la píldora vacía */
     #btn-sesion { --t: 40px; margin-bottom: 5px; }
     .info-texto { text-align: left; font-size: .9rem; line-height: 1.4; color: #dfe2e8; }
     .info-texto p { margin: 0 0 8px; }
@@ -42,11 +43,11 @@
     #fin .sobre-texto div { font-size: .92rem; line-height: 1.35; }
   </style>
 </head>
-<body class="inmersivo" data-pantalla-auto data-estado="menu">
+<body class="inmersivo" data-pantalla-auto data-estado="listo">
   <canvas id="lienzo"></canvas>
   <nav class="nav-juego" aria-label="Navegación">
     <a class="b3d txt b-azuloscuro" id="btn-portal" href="../" title="Volver al portal de juegos"><span class="b-ico">🎮</span> Portal de Juegos</a>
-    <button class="b3d txt b-cielo" id="btn-menu" type="button" title="Pausa" hidden><span class="b-ico">☰</span> <span id="txt-menu">Pausa</span></button>
+    <button class="b3d txt b-cielo" id="btn-menu" type="button" title="Pausa"><span class="b-ico">☰</span> <span id="txt-menu">Pausa</span></button>
   </nav>
   <div class="hud hud-der">
     <span class="chip" id="largo"></span>
@@ -56,7 +57,7 @@
   <button class="b3d grande b-oro btn-turbo" id="turbo" type="button" aria-label="Acelerar" title="Acelerar (mantén; barra espaciadora o clic)"><span class="b-ico">⚡</span></button>
 
   <!-- MENÚ PRINCIPAL (ESTANDARES-juegos.md, 7.1) -->
-  <div id="menu" class="pant-menu">
+  <div id="menu" class="pant-menu" hidden>
     <h1>🐍 Slither</h1>
     <p>Come bolitas para crecer y haz que las otras serpientes choquen contigo.</p>
     <div class="menu-columna">
@@ -107,9 +108,10 @@
     </div>
   </div>
 
-  <!-- CAPA DE INICIO: al abrir el juego se ve el nivel del jugador (con los bots moviéndose) tapado por esta capa -->
-  <div id="comenzar" class="capa-comenzar" hidden>
-    <button class="b3d txt grande b-verde" id="btn-comenzar" type="button"><span class="b-ico">▶</span>&nbsp;Comenzar</button>
+  <!-- CAPA DE INICIO: al abrir el juego se ve el nivel del jugador (con los bots moviéndose) tapado por esta capa. Ya viene visible en el HTML (y el menú principal oculto)
+       para que no haya un primer pantallazo con otra pantalla antes de que cargue el juego; el botón se habilita solo cuando el juego está listo. -->
+  <div id="comenzar" class="capa-comenzar">
+    <button class="b3d txt grande b-verde" id="btn-comenzar" type="button" disabled><span class="b-ico">▶</span>&nbsp;Comenzar</button>
   </div>
 
   <!-- FIN de partida: «sobre el tablero» (sección 6). El primer botón es el más grande -->

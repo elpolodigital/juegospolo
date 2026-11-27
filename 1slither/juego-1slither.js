@@ -47,7 +47,7 @@ const NOMBRE_DIF_NIVEL = ["fáciles", "normales", "difíciles"];
 let cfg = { v: 2, dif: 2, mapa: 0 }, DIF = DIFICULTADES[2], mundoCfg = "";
 let nivel = null;   // el nivel que se está jugando (de niveles-1slither.js); null = Juego libre
 const difDe = (c) => (c === nivel ? DIF_NIVEL[c.dif] : c.dif);   // índice en DIFICULTADES de una configuración (un nivel o el Modo libre)
-const claveCfg = () => { const c = nivel || cfg; return difDe(c) + "-" + c.mapa; };
+const claveCfg = () => { const c = nivel || cfg; return difDe(c) + "-" + c.mapa + "-" + (c.bots || MAPAS[c.mapa].bots); };   // incluye los bots: si cambian, se rearma el mundo
 // «slither_config» guardada antes de las 5 dificultades (sin «v: 2») tenía dif 0 Fácil · 1 Normal · 2 Difícil: se pasa a la lista nueva (+1). Sin dato: Normal.
 try {
   const g = JSON.parse(localStorage.getItem("slither_config")) || {}, d = Math.floor(g.dif);
@@ -55,7 +55,8 @@ try {
 } catch (e) {}
 function aplicarConfig() {
   const c = nivel || cfg, M = MAPAS[c.mapa];
-  R = M.R; GW = Math.ceil(2 * R / CAS); NUM_BOTS = M.bots; NUM_COMIDA = M.comida; NUM_ESPECIALES = M.dorados; DIF = DIFICULTADES[difDe(c)];
+  R = M.R; GW = Math.ceil(2 * R / CAS); NUM_BOTS = c.bots || M.bots;   // un nivel puede traer su propia cantidad de bots (si no, la del mapa)
+  NUM_COMIDA = M.comida; NUM_ESPECIALES = M.dorados; DIF = DIFICULTADES[difDe(c)];
 }
 
 const NOMBRES = ["Pepe","Lupita","Chuy","Nacho","Tona","Memo","Paco","Rosa","Beto","Güero","Mapache","Tlacuache","Colibrí","Ajolote","Nopal","Jaguar","Coyote","Quetzal","Churro","Taco","Elote","Mole","Pozole","Tamal","Piñata","Mariachi","Chile","Frijol","Mango","Tejón","Chapulín","Alebrije","Tejocote","Mezcal","Conejo","Venado","Zopilote","Ocelote","Cenzontle","Guajolote","Camote","Jícama","Tuna","Mamey","Chayote","Atole","Birria","Tlayuda","Cajeta","Pulque","Huarache","Sombrero","Tianguis","Tecolote"];
@@ -77,8 +78,10 @@ const puntaje = (m) => Math.round(m * 10);
 // Progreso: { record, max, hecho } = récord del Juego libre, nivel más alto abierto y más alto terminado. Local primero y sincronizado
 // con la cuenta (compartido/progreso.js); al unir gana el mayor de cada dato. (Antes el récord era un número suelto en «slither_record».)
 const CLAVE_PROG = "slither_progreso_v1";
+const LIMITE_PROG = 22600;   // tope del PROGRESO guardado (no de los niveles que existen hoy): si luego vuelven los 22 600 niveles, nadie pierde lo que ya pasó
+const HAY_MAPA = TOTAL > 1;  // con un solo nivel no hay mapa de niveles que mostrar
 const entero = (v, a, b, d) => Math.max(a, Math.min(b, Math.floor(Number(v)) || d));
-const normProg = (p) => { if (typeof p === "number") p = { record: p }; p = p || {}; return { record: entero(p.record, 0, 1e9, 0), max: entero(p.max, 1, TOTAL, 1), hecho: entero(p.hecho, 0, TOTAL, 0) }; };
+const normProg = (p) => { if (typeof p === "number") p = { record: p }; p = p || {}; return { record: entero(p.record, 0, 1e9, 0), max: entero(p.max, 1, LIMITE_PROG, 1), hecho: entero(p.hecho, 0, LIMITE_PROG, 0) }; };
 const unirProg = (a, b) => {
   if (a == null && b == null) return null;
   a = normProg(a); b = normProg(b);
@@ -87,6 +90,7 @@ const unirProg = (a, b) => {
 let prog = normProg(null);
 try { const g = localStorage.getItem(CLAVE_PROG); prog = normProg(g ? JSON.parse(g) : Number(localStorage.getItem("slither_record")) || null); } catch (e) {}
 let record = prog.record;
+const nivelActual = () => Math.min(prog.max, TOTAL);   // el nivel que se juega al «Continuar» (nunca pasa de los que existen)
 const pintarRecord = () => { $("record").textContent = nivel ? "" : "Récord: " + Math.round(record); };
 let nube = null;
 function guardarProg() {
@@ -140,17 +144,18 @@ function comerComida(s) {
     for (let i = a.length - 1; i >= 0; i--) {
       const p = a[i];
       if ((p.x - hd.x) ** 2 + (p.y - hd.y) ** 2 < er * er) {
-        s.m += p.v;
+        s.m += p.v; s.rot = 0;
         if (p.esp) { quitar(p); pendEsp.push(t + azar(ESPERA_ESPECIAL[0], ESPERA_ESPECIAL[1])); } else if (p.vence) quitar(p); else { a[i] = a[a.length - 1]; a.pop(); const q = puntoArena(30); p.x = q.x; p.y = q.y; meter(p); }
       }
     }
   }
 }
-function comidaCerca(hd, rd) {
+function comidaCerca(hd, rd, no) {
   const x0 = Math.max(0, Math.floor((hd.x - rd + R) / CAS)), x1 = Math.min(GW - 1, Math.floor((hd.x + rd + R) / CAS));
   const y0 = Math.max(0, Math.floor((hd.y - rd + R) / CAS)), y1 = Math.min(GW - 1, Math.floor((hd.y + rd + R) / CAS));
   let mejor = null, md = rd * rd;
   for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const p of casillas[cy * GW + cx]) {
+    if (p === no) continue;
     const d = (p.x - hd.x) ** 2 + (p.y - hd.y) ** 2 + (1 - Math.min(3, p.v) / 4) * 4000;
     if (d < md) { md = d; mejor = p; }
   }
@@ -159,7 +164,7 @@ function comidaCerca(hd, rd) {
 
 // ---------- Serpientes ----------
 function crearSerp(x, y, ang, m, bot, nombre) {
-  const s = { bot, nombre, h: Math.floor(Math.random() * 360), m, ang, tgt: ang, turbo: false, pts: [], muerta: false, tc: 0, prox: 0, rea: 0 };
+  const s = { bot, nombre, h: Math.floor(Math.random() * 360), m, ang, tgt: ang, turbo: false, pts: [], muerta: false, tc: 0, prox: 0, rea: 0, rot: 0, vaga: 0, evita: null, evitaHasta: 0, objetivo: null, rumbo: null, rumboHasta: 0 };
   const sp = rad(m) * 0.6;
   for (let i = 0; i < nseg(m); i++) s.pts.push({ x: x - Math.cos(ang) * i * sp, y: y - Math.sin(ang) * i * sp });
   serps.push(s);
@@ -172,7 +177,8 @@ function aparecerBot(b) {
 function mover(s, dt) {
   const r = rad(s.m), sp = r * 0.6, n = nseg(s.m);
   const giro = GIRO * Math.max(0.45, 1 - r / 60) * (s.bot ? DIF.giro : 1) * dt, d = angDif(s.ang, s.tgt);
-  s.ang += Math.max(-giro, Math.min(giro, d));
+  const paso = Math.max(-giro, Math.min(giro, d)); s.ang += paso;
+  if (s.bot) s.rot = Math.max(0, (s.rot || 0) + Math.abs(paso) - ROT_DECAE * dt);   // cuánto ha girado sin comer: si es mucho, está dando vueltas
   if (s.m <= M_MIN) s.turbo = false;
   const v = (s.turbo ? VEL_TURBO : VEL) * (s.bot ? DIF.vel : 1), hd = s.pts[0];
   hd.x += Math.cos(s.ang) * v * dt; hd.y += Math.sin(s.ang) * v * dt;
@@ -208,6 +214,24 @@ function morirSerp(s, culpable) {
 }
 
 // ---------- Cerebro de los bots ----------
+// Cada bot decide cada pocas décimas de segundo, por prioridad: 1) no chocar con la orilla, 2) esquivar cuerpos, 3) cazar una presa, 4) ir por comida a la vista,
+// 5) si no hay nada que comer cerca, PATRULLAR: elige un punto lejano del mapa (mejor si tiene mucha comida) y va a revisarlo, serpenteando un poco.
+// Anti-vueltas: si gira mucho sin comer (rodea una bolita que no alcanza a tomar, o una presa que no atrapa) se rinde, olvida ese objetivo unos segundos y se va a patrullar.
+const ROT_VUELTAS = 5.2;   // radianes girados sin comer a partir de los cuales se considera que da vueltas (≈ una vuelta casi completa)
+const ROT_DECAE = 0.8;     // rad/s que se «olvidan»: girar poco a poco para esquivar no cuenta como dar vueltas
+function nuevoRumbo(s) {   // elige a dónde ir a «revisar el mapa»: 5 puntos al azar, lejos de aquí; gana el que tenga más comida alrededor
+  const hd = s.pts[0]; let mejor = null, mp = -1;
+  for (let i = 0; i < 5; i++) {
+    const q = puntoArena(350);
+    if ((q.x - hd.x) ** 2 + (q.y - hd.y) ** 2 < 500 * 500) continue;
+    const k = idx(q.x, q.y); let n = 0;
+    for (const j of [k, k - 1, k + 1, k - GW, k + GW]) if (casillas[j]) n += casillas[j].length;
+    n += Math.random() * 4;
+    if (n > mp) { mp = n; mejor = q; }
+  }
+  s.rumbo = mejor || puntoArena(350);
+  s.rumboHasta = t + azar(6, 12);
+}
 function pensar(s) {
   const hd = s.pts[0], r = rad(s.m), look = (90 + r * 4) * DIF.look, c = Math.cos(s.ang), sn = Math.sin(s.ang);
   s.turbo = false;
@@ -224,13 +248,23 @@ function pensar(s) {
     if (o.m < s.m * 0.8 && dh < dp) { presa = o; dp = dh; }
   }
   if (peligro > 0) { s.tgt = s.ang + (cruz > 0 ? -1.5 : 1.5); return; }
-  if (presa && s.m > 20 && Math.random() < DIF.caza) {       // intenta cerrarle el paso
+  const vagando = t < s.vaga;   // se rindió con algo: por unos segundos no persigue presas ni comida, solo patrulla
+  if (!vagando && presa && s.m > 20 && Math.random() < DIF.caza) {       // intenta cerrarle el paso
     s.tgt = Math.atan2(presa.pts[0].y + Math.sin(presa.ang) * 180 - hd.y, presa.pts[0].x + Math.cos(presa.ang) * 180 - hd.x);
     s.turbo = dp < DIF.turbo && s.m > 30; return;
   }
-  const f = comidaCerca(hd, (450 + r * 4) * DIF.look);
-  if (f) s.tgt = Math.atan2(f.y - hd.y, f.x - hd.x);
-  else s.tgt = s.ang + azar(-0.6, 0.6);
+  if (!vagando) {
+    const f = comidaCerca(hd, (450 + r * 4) * DIF.look, t < s.evitaHasta ? s.evita : null);
+    if (f) { s.objetivo = f; s.tgt = Math.atan2(f.y - hd.y, f.x - hd.x); return; }
+  }
+  // nada que comer cerca (o está rindiéndose): patrulla hacia un punto lejano, serpenteando
+  if (!s.rumbo || t > s.rumboHasta || (s.rumbo.x - hd.x) ** 2 + (s.rumbo.y - hd.y) ** 2 < 220 * 220) nuevoRumbo(s);
+  s.tgt = Math.atan2(s.rumbo.y - hd.y, s.rumbo.x - hd.x) + Math.sin(t * 1.7 + s.h) * 0.35;
+}
+function revisarVueltas(s) {   // se llama cada cuadro para los bots vivos
+  if (!s.bot || s.rot < ROT_VUELTAS) return;
+  s.rot = 0; s.vaga = t + azar(3, 5.5); s.evita = s.objetivo; s.evitaHasta = t + 8; s.objetivo = null;
+  nuevoRumbo(s); s.prox = 0;   // piensa ya, con el nuevo rumbo
 }
 
 // ---------- Entrada ----------
@@ -322,6 +356,7 @@ function botonesFin(enNivel, gano) {   // «Siguiente nivel», «Mapa de niveles
   $("otra").className = "b3d txt " + (hay ? "b-azul" : "grande b-verde");   // el primer botón de la ventana es el más grande
   $("otra").innerHTML = enNivel ? (gano ? '<span class="b-ico">🔄</span>&nbsp;Repetir nivel' : '<span class="b-ico">🔁</span>&nbsp;Reintentar') : '<span class="b-ico">🔄</span>&nbsp;Jugar otra vez';
   $("aMapa").hidden = !enNivel;
+  $("aMapa").innerHTML = HAY_MAPA ? '<span class="b-ico">🗺️</span>&nbsp;Mapa de niveles' : '<span class="b-ico">🚪</span>&nbsp;Menú principal';
   $("aAjustes").hidden = enNivel;
 }
 function finalizar() {   // el jugador murió
@@ -365,7 +400,7 @@ function salirPartida() {
   mostrar("fin", false); mostrar("inicio", false); mostrar("menu", false); mostrar("info", false); mostrar("comenzar", false); mapaNiveles.cerrar();
   limpiar();
 }
-function pintarMenu() { $("txt-continuar").textContent = "Continuar · nivel " + prog.max; }
+function pintarMenu() { $("txt-continuar").textContent = "Continuar · nivel " + nivelActual(); }
 function irAlMenu() {   // MENÚ PRINCIPAL
   salirPartida(); nivel = null; pintarRecord(); pintarMenu();
   estado = "menu"; mostrar("menu", true); menuBoton();
@@ -376,13 +411,13 @@ function irAListo(n) {   // ARRANQUE: el nivel n a la vista (los bots se mueven)
   if (mundoCfg !== claveCfg()) crearMundo();
   pintarRecord(); $("largo").textContent = "Largo: " + puntaje(M0) + " / " + nivel.meta;
   jug = null; pausado = false;
-  estado = "listo"; mostrar("comenzar", true); menuBoton();
+  estado = "listo"; mostrar("menu", false); mostrar("comenzar", true); $("btn-comenzar").disabled = false; menuBoton();
   try { $("btn-comenzar").focus({ preventScroll: true }); } catch (e) {}
 }
 function irAlMapa(n) {   // lista de niveles de la etapa del nivel n (o la del jugador); al pasar el último de una etapa se ve subir el agua
   const completada = !!n && n % POR_ETAPA === 0 && prog.hecho >= n;
   salirPartida(); nivel = null; pintarRecord();
-  estado = "mapa"; mapaNiveles.abrir(n || prog.max, completada); menuBoton();
+  estado = "mapa"; mapaNiveles.abrir(n || nivelActual(), completada); menuBoton();
 }
 function irALibre() {   // MODO LIBRE
   salirPartida(); nivel = null; pintarRecord(); pintarOpciones();
@@ -394,8 +429,8 @@ const pausa = crearMenuPausa({
   alAbrir: () => { pausado = true; }, alContinuar: () => { pausado = false; },
   extras: () => (nivel ? [
     { icono: "🔄", texto: "Reiniciar nivel", clase: "b-azul", ayuda: "Vuelves a empezar este nivel con tus puntos de antes.", alElegir: () => { pausado = false; iniciar(nivel.n); } },
-    { icono: "📋", texto: "Niveles", clase: "b-azul", ayuda: "Vas a la zona de niveles. Se pierde lo avanzado en este nivel.", alElegir: () => irAlMapa(nivel.n) },
-  ] : []),
+    HAY_MAPA && { icono: "📋", texto: "Niveles", clase: "b-azul", ayuda: "Vas a la zona de niveles. Se pierde lo avanzado en este nivel.", alElegir: () => irAlMapa(nivel.n) },
+  ].filter(Boolean) : []),
   get textoSalir() { return nivel ? "Menú principal" : "Salir a elegir mapa y bots"; },
   ayudaSalir: () => (nivel ? "Se pierde lo avanzado en este nivel." : "La partida termina; tu mejor largo se guarda en el récord."),
   alSalir: () => (nivel ? irAlMenu() : irALibre()),
@@ -405,14 +440,15 @@ $("btn-menu").addEventListener("click", () => { if (estado !== "jugando" && esta
 $("btn-comenzar").addEventListener("click", () => { if (estado === "listo" && !pausado) iniciar(nivel.n); });
 // Menú principal (7.1)
 $("m-libre").addEventListener("click", irALibre);
-$("m-continuar").addEventListener("click", () => { mostrar("menu", false); iniciar(prog.max); });
-$("m-niveles").addEventListener("click", () => irAlMapa(prog.max));
+$("m-continuar").addEventListener("click", () => { mostrar("menu", false); iniciar(nivelActual()); });
+$("m-niveles").hidden = !HAY_MAPA;   // con un solo nivel no hay mapa
+$("m-niveles").addEventListener("click", () => irAlMapa(nivelActual()));
 $("m-info").addEventListener("click", () => abrirInfo());
 $("aAjustes").addEventListener("click", irALibre);
 $("jugar").addEventListener("click", () => iniciar());
 $("otra").addEventListener("click", () => iniciar(nivel ? nivel.n : undefined));
 $("sig").addEventListener("click", () => iniciar(nivel.n + 1));
-$("aMapa").addEventListener("click", () => irAlMapa(nivel ? nivel.n : prog.max));
+$("aMapa").addEventListener("click", () => (HAY_MAPA ? irAlMapa(nivel ? nivel.n : nivelActual()) : irAlMenu()));
 $("nombre").addEventListener("keydown", (e) => { if (e.key === "Enter") iniciar(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && estado === "jugando") enviarPerfil(); });
 addEventListener("pagehide", () => { if (estado === "jugando") enviarPerfil(); });
@@ -427,7 +463,7 @@ function actualizar(dt) {
   for (const s of serps) {
     if (s.muerta) { if (s.bot && (s.rea -= dt) <= 0) aparecerBot(s); continue; }
     if (s.bot && t >= s.prox) { pensar(s); s.prox = t + DIF.espera[0] + Math.random() * DIF.espera[1]; }
-    mover(s, dt); comerComida(s);
+    mover(s, dt); comerComida(s); revisarVueltas(s);
   }
   // choques (el primero que choca cae; se revisa con las posiciones ya movidas)
   const caen = serps.filter((s) => !s.muerta && chocó(s));
@@ -565,7 +601,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("info").hidden
 const mapaNiveles = montarMapa({
   prefijo: ID,
   etapas: crearEtapas({ porEtapa: POR_ETAPA }),
-  progreso: () => ({ max: prog.max, hecho: prog.hecho }),
+  progreso: () => ({ max: nivelActual(), hecho: Math.min(prog.hecho, TOTAL) }),
   jugarNivel: (n) => { mapaNiveles.cerrar(); iniciar(n); },
   // el color indica los bots, el número la meta de puntos y la letra el mapa
   infoNivel: (n) => {
@@ -575,7 +611,7 @@ const mapaNiveles = montarMapa({
   },
   leyenda: "Color = bots (verde fáciles · azul normales · rojo difíciles) · número = puntos de meta · P / M / G = tamaño del mapa",
   alInfo: abrirInfo,
-  avisoPrincipal: () => "Nivel " + prog.max + ": llega a " + nivelDe(prog.max).meta + " puntos",
+  avisoPrincipal: () => "Nivel " + nivelActual() + ": llega a " + nivelDe(nivelActual()).meta + " puntos",
   alCambiarVista: () => menuBoton(),
 });
 // ---------- Opciones del Modo libre: dificultad de los bots y tamaño del mapa (elegido b-oro on, resto b-cielo) ----------
@@ -608,7 +644,7 @@ import("../compartido/jugador.js").then((m) => {
 }).catch(() => { $("btn-sesion").addEventListener("click", () => { $("txt-sesion").textContent = "Sin conexión"; setTimeout(() => { $("txt-sesion").textContent = "Iniciar sesión"; }, 2500); }); });
 pintarOpciones(); pintarMenu();
 // Arranque: directo al nivel donde va el jugador (o el 1), con la capa «Comenzar». El menú principal se alcanza desde ☰ Pausa → Menú principal.
-irAListo(prog.max);
+irAListo(nivelActual());
 requestAnimationFrame(cuadro);
 
 // ---------- Herramienta de desarrollo: calibración de las metas (no hace nada si la dirección no termina en #calibrar) ----------
