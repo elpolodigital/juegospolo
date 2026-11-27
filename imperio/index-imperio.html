@@ -1,0 +1,172 @@
+<!doctype html>
+<!-- Ruta: imperio/index-imperio.html -->
+<html lang="es" class="inmersivo">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Imperio</title>
+  <meta name="theme-color" content="#101114" />
+  <link rel="stylesheet" href="../compartido/estilos.css" />
+  <link rel="stylesheet" href="../compartido/inmersivo.css" />
+  <style>
+    html.inmersivo { --fondo-juego: #101114; }
+    :root { --safe-t: max(8px, env(safe-area-inset-top)); --safe-l: max(8px, env(safe-area-inset-left)); --nav-w: 104px; }
+
+    /* Juego de ventana completa: el lienzo ocupa toda la pantalla y todo lo demás flota encima */
+    #zona { position: fixed; inset: 0; }
+    #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; background: #101114; }
+
+    /* Botones .btn creados por el JS (acciones, listas, menú): aspecto 3D de inmersivo.css */
+    .btn { --c1: #b6f7a6; --c2: #3fcf4a; --c3: #1d7f2a; position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 38px; margin: 0 0 5px; padding: 0 14px;
+      font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.35); cursor: pointer; touch-action: manipulation;
+      background: linear-gradient(180deg, var(--c1) 0%, var(--c2) 55%, var(--c3) 140%); border: 2px solid var(--c3); border-radius: 13px;
+      box-shadow: 0 4px 0 var(--c3), 0 6px 8px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.55); transition: transform .07s, box-shadow .07s; }
+    .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--c3), inset 0 2px 0 rgba(255,255,255,.45); }
+    .btn:disabled { filter: grayscale(.85) brightness(.7); opacity: 1; cursor: default; }
+    .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .btn.sec { --c1: #d5d9e0; --c2: #8b93a0; --c3: #4f5662; }
+    .b-negro { --c1: #8a8f9c; --c2: #3c404a; --c3: #15171a; }
+
+    /* Marcadores */
+    .hud-izq { left: calc(max(8px, env(safe-area-inset-left)) + var(--nav-w) + 8px); flex-wrap: wrap; gap: 6px; max-width: calc(100vw - var(--nav-w) - 40px); }
+    .hud .chip { height: 30px; padding: 0 10px; font-size: 13px; }
+    /* Recursos: 4 columnas × 2 filas, a la derecha de los botones 🎮 y ☰ */
+    .rejilla-rec { position: static; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .hud .rejilla-rec .chip, .rejilla-rec .chip { justify-content: center; height: 28px; padding: 0 6px; font-size: 12px; }
+    #botin, #pobl { height: 26px; font-size: 12px; font-weight: 600; color: #e8e9ed; }
+    .hud-sub { top: calc(var(--safe-t) + 66px); }
+    .hud-col { flex-direction: column; align-items: flex-start; gap: 0; }
+    .hud-col.izq { top: calc(var(--safe-t) + 98px); left: var(--safe-l); max-width: none; }
+    .hud-col.der { align-items: flex-end; }
+
+    #aviso { position: fixed; z-index: 6; top: calc(var(--safe-t) + 46px); left: 50%; transform: translateX(-50%); max-width: min(90vw, 460px); padding: 6px 14px; font-size: 13px; text-align: center; color: #fff; background: #101114e6; border: 2px solid #3b3e46; border-radius: 999px; pointer-events: none; }
+
+    /* Paneles de Reino / Creaciones / Tropas: junto a la columna de botones, con scroll interno */
+    #reino, #crea, #edif, #tropas { position: fixed; z-index: 5; top: calc(var(--safe-t) + 98px); left: calc(var(--safe-l) + 52px); width: min(330px, calc(100vw - var(--safe-l) - 64px));
+      max-height: calc(100dvh - var(--safe-t) - 98px - 190px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; gap: 6px; padding: 10px;
+      color: var(--texto); background: #15171af2; border: 2px solid #3b3e46; border-radius: 14px; font-size: .85rem; }
+    #reino .resumen, #crea .resumen, #edif .resumen, #tropas .resumen { font-weight: 700; }
+    #reino p, #crea p, #edif p, #tropas p { margin: 0; color: var(--suave); }
+    .soldado { padding: 8px 10px; font: inherit; font-size: .82rem; text-align: left; color: var(--texto); background: #1e2025; border: 2px solid #3b3e46; border-radius: 10px; cursor: pointer; }
+    .soldado:disabled { opacity: .5; cursor: default; }
+    .soldado.activo { border-color: #fff; background: #2b2f35; }
+
+    /* Panel Creaciones: cuadrícula de 4 columnas de botones cuadrados */
+    .cuadricula { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; padding-top: 6px; }
+    .b3d.cuad { --t: auto; width: 100%; height: auto; aspect-ratio: 1; margin: 0 0 5px; padding: 2px; flex-direction: column; gap: 2px; border-radius: 13px; font-size: 26px; }
+    .b3d.cuad .b-ico { display: flex; font-size: 26px; line-height: 1; }
+    .b3d.cuad .b-nom { position: relative; font-size: 9px; font-weight: 800; line-height: 1.05; text-align: center; }
+    .b3d .b-info svg { width: 13px; height: 13px; vertical-align: -2px; margin-left: 1px; }
+    /* Edificios: sin recursos se ven más apagados y con candado en la esquina inferior derecha */
+    .b3d.cerrado { filter: saturate(.55) brightness(.78); }
+    .b3d .b-lock { position: absolute; right: 3px; bottom: 2px; font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
+    .chip .ri { display: inline-flex; margin-right: 4px; font-size: 14px; line-height: 1; }
+    .chip .rn { min-width: 1ch; }
+
+    /* Barra inferior flotante: inventario, texto de la selección y acciones (con scroll horizontal) */
+    #inferior { position: fixed; z-index: 5; left: var(--safe-l); right: var(--safe-l); bottom: max(8px, env(safe-area-inset-bottom)); padding: 8px 58px 3px 10px; background: #101114e6; border: 2px solid #3b3e46; border-radius: 16px; min-width: 0; }
+    #inv { display: flex; flex-wrap: nowrap; gap: 4px; margin-bottom: 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+    #inv::-webkit-scrollbar, #acciones::-webkit-scrollbar { display: none; }
+    .ranura { flex: none; min-width: 58px; min-height: 1.7em; padding: 3px 6px; font-size: .7rem; color: var(--suave); border: 1px dashed #3b3e46; border-radius: 6px; }
+    .ranura.llena { color: var(--texto); background: #1e2025; border-style: solid; }
+    #seleccion { margin-bottom: 6px; min-height: 1.2em; font-size: .78rem; line-height: 1.3; color: #c9ccd3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    #acciones { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 10px 2px 2px; scrollbar-width: none; touch-action: pan-x; }
+    #acciones .btn { min-height: 36px; font-size: 13px; }
+    /* Botones cuadrados de comprar unidades: figura de hombre + nombre; el color lo da b-azul / b-oro / b-morado */
+    .b3d.fig { --t: 74px; flex-direction: column; justify-content: center; gap: 1px; border-radius: 14px; }
+    .b3d.fig svg { position: relative; width: 36px; height: 41px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.3)); }
+    .b3d.fig .b-nom { position: relative; font-size: 10px; font-weight: 800; line-height: 1; }
+
+    /* Menú y fin de partida */
+    #menu { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 50px) 16px 24px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: radial-gradient(circle at 50% 30%, #23252b, #101114 70%); }
+    #menu > div { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 100%); margin: auto; text-align: center; }
+    #menu h1 { font-size: 2.4rem; margin: 0 0 12px; } #menu h2 { margin: 0; }
+    .grande { width: 100%; min-height: 58px; font-size: 1.1rem; }
+    #bNiv { --c1: #a8e2ff; --c2: #2f9bff; --c3: #14589f; }
+    .nueva { display: flex; gap: 8px; width: 100%; align-items: flex-start; } .nueva input { flex: 1; min-width: 0; height: 42px; padding: 0 10px; font: inherit; color: var(--texto); background: #1e2025; border: 2px solid #3b3e46; border-radius: 12px; }
+    #partidas { width: 100%; display: flex; flex-direction: column; gap: 8px; color: var(--suave); }
+    .fila { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1e2025; border: 2px solid #3b3e46; border-radius: 12px; text-align: left; color: var(--texto); }
+    .fila span { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fila small { color: var(--suave); }
+    .fila .btn { margin-bottom: 5px; }
+    .fila .btn.sec { --c1: #ffb3a8; --c2: #f0483a; --c3: #8f1c12; }
+    #fin, #confirmar, #revivir { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; background: #000c; }
+    #confirmar { z-index: 9; }
+    #revivir h2 { margin: 0; } #revTxt { max-width: 34ch; margin: 0; } #revOpc { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    #reino .sub-titulo { margin-top: 4px; font-weight: 800; color: #fff4c2; }
+    .soldado.grupo { font-weight: 800; background: #2b2f35; } .soldado.sub { margin-left: 14px; }
+    #pausa { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; background: #000b; }
+    #pausa h2 { margin: 0 0 6px; font-size: 2rem; }
+    #pausa .grande { width: min(300px, 80vw); }
+    #confirmar .fila { gap: 10px; background: none; border: 0; }
+    #confTxt { max-width: 32ch; margin: 0; font-size: 1.05rem; }
+  </style>
+</head>
+<body class="inmersivo" data-pantalla-auto>
+  <!-- Arriba a la izquierda (estándar de todos los juegos): «Juegos» y, fuera del menú principal, «Menú principal» -->
+  <nav class="nav-juego"> <!-- «Menú» (☰) solo se ve jugando y abre #pausa -->
+    <a class="b3d txt chico b-gris" href="../" aria-label="Volver al portal de juegos" title="Volver al portal de juegos"><span class="b-ico">🎮</span> Juegos</a>
+    <button class="b3d txt chico b-negro" id="bMenu" type="button" hidden title="Menú de pausa"><span class="b-ico">☰</span> Menú</button>
+  </nav>
+  <!-- Marcadores (el dinero y los demás solo se ven jugando) -->
+  <div class="hud hud-izq">
+    <div class="hud rejilla-rec" id="datos" hidden></div> <!-- 8 recursos: los crea el JS (RES_HUD) -->
+  </div>
+  <div class="hud hud-izq hud-sub" id="sub"><span class="chip" id="pobl" title="Unidades"></span><span class="chip" id="botin" title="Cuero"></span></div>
+
+  <!-- Columna izquierda: paneles -->
+  <div class="hud hud-col izq">
+    <button class="b3d chico b-oro" id="bReino" type="button" hidden aria-label="Reino" title="Reino: tus soldados"><span class="b-ico">👑</span></button>
+    <button class="b3d chico b-azul" id="bCrea" type="button" hidden aria-label="Creaciones" title="Creaciones: fabricar y construir"><span class="b-ico">🛠️</span></button>
+    <button class="b3d chico b-verde" id="bEdif" type="button" hidden aria-label="Edificios" title="Edificios: construir"><span class="b-ico">🏗️</span></button>
+    <button class="b3d chico b-rojo" id="bTropas" type="button" hidden aria-label="Seleccionar tropas" title="Seleccionar tropas"><span class="b-ico">🎯</span></button>
+  </div>
+  <!-- Columna derecha: guardar y salir, zoom -->
+  <div class="hud hud-der hud-col der">
+    <button class="b3d chico b-gris" id="zmas" type="button" aria-label="Acercar" title="Acercar"><span class="b-ico">＋</span></button>
+    <button class="b3d chico b-gris" id="zmenos" type="button" aria-label="Alejar" title="Alejar"><span class="b-ico">－</span></button>
+  </div>
+
+  <div id="zona">
+    <canvas id="lienzo"></canvas>
+    <div id="aviso" hidden></div>
+    <div id="reino" hidden></div>
+    <div id="crea" hidden></div>
+    <div id="edif" hidden></div>
+    <div id="tropas" hidden></div>
+
+    <div id="menu">
+      <div id="mPrincipal"><h1>🏛️ Imperio</h1><button class="btn grande" id="bPers" type="button">Partida personalizada</button><button class="btn grande" id="bNiv" type="button">Niveles</button></div>
+      <div id="mPers" hidden><h2>Partida personalizada</h2>
+        <div class="nueva"><input id="nombre" maxlength="24" placeholder="Nombre de la partida" /><button class="btn" id="crear" type="button">Crear partida</button></div>
+        <div id="partidas"></div><button class="btn sec" id="vPers" type="button">Volver</button></div>
+      <div id="mNiv" hidden><h2>Niveles</h2><p>Aquí irán los niveles con distintas temáticas. Por ahora no hay ninguno.</p><button class="btn sec" id="vNiv" type="button">Volver</button></div>
+    </div>
+    <div id="fin" hidden><h2>Fin de la partida</h2><p id="finTxt"></p><button class="btn" id="otra" type="button">Empezar de nuevo</button></div>
+  </div>
+
+  <div id="inferior"><div id="inv"></div><div id="seleccion"></div><div id="acciones"></div></div>
+
+  <!-- Menú de pausa (estándar de todos los juegos): por debajo de los botones de arriba a la izquierda, que siguen a la vista -->
+  <div id="pausa" hidden>
+    <h2>⏸ Pausa</h2>
+    <button class="btn grande" id="pContinuar" type="button">▶ Continuar</button>
+    <button class="btn grande sec" id="pSalir" type="button">Salir al menú del juego</button>
+  </div>
+
+  <!-- Sustituye a confirm(): no saca al navegador de la pantalla completa -->
+  <div id="revivir" hidden>
+    <h2>Tu personaje cayó</h2>
+    <p id="revTxt">Puedes seguir jugando en uno de tus soldados: podrá atacar y juntar recursos. Elige en cuál revivir.</p>
+    <div id="revOpc"></div>
+    <button class="btn sec" id="revFin" type="button">Terminar partida</button>
+  </div>
+
+  <div id="confirmar" hidden>
+    <p id="confTxt"></p>
+    <div class="fila"><button class="btn" id="confSi" type="button">Borrar</button><button class="btn sec" id="confNo" type="button">Cancelar</button></div>
+  </div>
+
+  <script type="module" src="juego-imperio.js"></script>
+  <script type="module" src="../compartido/pantalla-completa.js"></script>
+</body>
+</html>
