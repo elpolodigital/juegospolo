@@ -103,7 +103,7 @@
         <p>Guía tu serpiente, come las bolitas de colores para crecer y haz que otras serpientes choquen contra ti. Si tu cabeza toca el cuerpo de otra o la orilla del mapa, pierdes y te vuelves comida.</p>
         <p>Las bolitas <b>doradas</b> son raras y valen 10 veces más. Acelerar ⚡ te hace más rápido, pero gasta largo.</p>
         <p><b>Niveles:</b> llega a los puntos de la meta (tu Largo) sin que te choquen. El color del botón dice qué bots enfrentas (verde fáciles, azul normales, rojo difíciles), el número es la meta y la letra el tamaño del mapa (P, M o G).</p>
-        <p><b>⚡ Partida rápida:</b> una partida sin metas ni puntos con bots Fáciles, Normales o Difíciles.</p>
+        <p><b>⚡ Partida rápida:</b> una partida sin metas ni puntos con bots Fáciles, Normales o Difíciles; guarda tu mejor largo de cada dificultad.</p>
         <p><b>♾️ Modo libre</b> (en ⚙️ Ajustes): sin metas ni puntos; eliges la dificultad de los bots y el tamaño del mapa y guardas tu récord de Largo.</p>
         <p><b>Celular:</b> arrastra el dedo para girar; mantén ⚡ para acelerar.<br><b>Computadora:</b> mueve el mouse (clic sostenido o espacio = acelerar), o usa flechas/WASD.</p>
       </div>
@@ -126,11 +126,11 @@
       <h2>⚡ Partida rápida</h2>
       <div class="pausa-opciones">
         <button class="b3d txt b-verde" id="r-dif1" type="button"><span class="b-ico">😬</span><span>Fácil</span></button>
-        <small class="pausa-ayuda">Bots tranquilos que casi no cazan.</small>
+        <small class="pausa-ayuda" id="r-nota1">Bots tranquilos que casi no cazan.</small>
         <button class="b3d txt b-azul" id="r-dif2" type="button"><span class="b-ico">😐</span><span>Normal</span></button>
-        <small class="pausa-ayuda">Bots como los de siempre.</small>
+        <small class="pausa-ayuda" id="r-nota2">Bots como los de siempre.</small>
         <button class="b3d txt b-rojo" id="r-dif3" type="button"><span class="b-ico">😡</span><span>Difícil</span></button>
-        <small class="pausa-ayuda">Bots rápidos que cazan con turbo.</small>
+        <small class="pausa-ayuda" id="r-nota3">Bots rápidos que cazan con turbo.</small>
         <button class="b3d txt b-cielo" type="button" data-cerrar><span class="b-ico">✖</span><span>Volver</span></button>
       </div>
     </div>
@@ -141,6 +141,8 @@
     <div class="pausa-panel">
       <h2>⚙️ Ajustes</h2>
       <div class="pausa-opciones">
+        <button class="b3d txt b-azul" id="a-musica" type="button" aria-pressed="false"><span class="b-ico">🎵</span><span>Silenciar música</span></button>
+        <button class="b3d txt b-azul" id="a-sonidos" type="button" aria-pressed="false"><span class="b-ico">🔊</span><span>Silenciar sonidos</span></button>
         <button class="b3d txt b-morado" id="a-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
         <small class="pausa-ayuda">5 dificultades de bots y 3 tamaños de mapa; guarda tu récord.</small>
         <button class="b3d txt b-azul" id="a-info" type="button"><span class="b-ico">ℹ️</span><span>Cómo se juega</span></button>
