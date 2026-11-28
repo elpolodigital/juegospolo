@@ -36,9 +36,9 @@ const MAPAS = [
 const DIFICULTADES = [
   { emoji: "😁", nombre: "Muy fácil", nota: "Bots lentos y despistados: casi no te persiguen.", espera: [0.4, 0.2], look: 0.5, caza: 0.05, turbo: 0, giro: 0.7, vel: 0.86, rea: [6, 5], masa: 0.3 },
   { emoji: "😬", nombre: "Fácil", nota: "Bots tranquilos que casi no cazan.", espera: [0.28, 0.14], look: 0.7, caza: 0.25, turbo: 0, giro: 0.8, vel: 0.92, rea: [4, 4], masa: 0.5 },
-  { emoji: "😐", nombre: "Normal", nota: "Bots como los de siempre.", espera: [0.1, 0.08], look: 1, caza: 0.7, turbo: 330, giro: 1, vel: 1, rea: [2, 3], masa: 1 },
-  { emoji: "😡", nombre: "Difícil", nota: "Bots rápidos que cazan con turbo.", espera: [0.05, 0.04], look: 1.5, caza: 0.95, turbo: 420, giro: 1.12, vel: 1.04, rea: [1, 1.5], masa: 1.6 },
-  { emoji: "😈", nombre: "Demoníaco", nota: "Bots casi perfectos: ven lejos, cazan siempre y nacen enormes.", espera: [0.03, 0.03], look: 1.8, caza: 1, turbo: 480, giro: 1.2, vel: 1.07, rea: [0.6, 1], masa: 2.2 },
+  { emoji: "😐", nombre: "Normal", nota: "Bots como los de siempre.", espera: [0.09, 0.07], look: 1.1, caza: 0.75, turbo: 340, giro: 1.03, vel: 1.01, rea: [2, 3], masa: 1.1 },
+  { emoji: "😡", nombre: "Difícil", nota: "Bots rápidos que cazan con turbo.", espera: [0.045, 0.035], look: 1.6, caza: 0.97, turbo: 430, giro: 1.15, vel: 1.06, rea: [1, 1.5], masa: 1.8 },
+  { emoji: "😈", nombre: "Demoníaco", nota: "Bots casi perfectos: ven lejos, cazan siempre y nacen enormes.", espera: [0.025, 0.025], look: 1.9, caza: 1, turbo: 500, giro: 1.22, vel: 1.09, rea: [0.6, 1], masa: 2.5 },
 ];
 // Los NIVELES (niveles-1slither.js) siguen con 3 dificultades de bots: 0 Fácil · 1 Normal · 2 Difícil. DIF_NIVEL las pasa a su lugar en DIFICULTADES (😬 😐 😡),
 // así los 22 600 niveles y la tabla CALIBRACION NO cambian. Si algún día los niveles usan las 5, se cambia aquí y en niveles-1slither.js a la vez.
@@ -153,12 +153,14 @@ function comerComida(s) {
     }
   }
 }
+const MARGEN_COMIDA = 260;   // los bots no van por comida que esté a menos de esto de la orilla (ahí se estrellaban)
 function comidaCerca(hd, rd, no) {
+  const lim2 = (R - MARGEN_COMIDA) * (R - MARGEN_COMIDA);
   const x0 = Math.max(0, Math.floor((hd.x - rd + R) / CAS)), x1 = Math.min(GW - 1, Math.floor((hd.x + rd + R) / CAS));
   const y0 = Math.max(0, Math.floor((hd.y - rd + R) / CAS)), y1 = Math.min(GW - 1, Math.floor((hd.y + rd + R) / CAS));
   let mejor = null, md = rd * rd;
   for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const p of casillas[cy * GW + cx]) {
-    if (p === no) continue;
+    if (p === no || p.x * p.x + p.y * p.y > lim2) continue;
     const d = (p.x - hd.x) ** 2 + (p.y - hd.y) ** 2 + (1 - Math.min(3, p.v) / 4) * 4000;
     if (d < md) { md = d; mejor = p; }
   }
@@ -239,21 +241,23 @@ function pensar(s) {
   const hd = s.pts[0], r = rad(s.m), look = (90 + r * 4) * DIF.look, c = Math.cos(s.ang), sn = Math.sin(s.ang);
   s.turbo = false;
   if (Math.hypot(hd.x, hd.y) > R - 320) { s.tgt = Math.atan2(-hd.y, -hd.x); return; }
-  let peligro = 0, cruz = 0, presa = null, dp = 520;
+  let peligro = 0, cruz = 0, presa = null, dp = 520;   // de cerca (menos de la mitad de la vista) ve también de lado; de lejos, solo al frente
   for (const o of serps) {
     if (o === s || o.muerta) continue;
     const ro = rad(o.m), oh = o.pts[0], dh = Math.hypot(oh.x - hd.x, oh.y - hd.y);
     if (dh > look + o.pts.length * ro * 0.6 + ro) continue;
     for (let i = 0; i < o.pts.length; i += 2) {
       const p = o.pts[i], dx = p.x - hd.x, dy = p.y - hd.y, d = Math.hypot(dx, dy) || 1;
-      if (d < look + ro && (dx * c + dy * sn) / d > 0.25) { const w = 1 - d / (look + ro); if (w > peligro) { peligro = w; cruz = c * dy - sn * dx; } }
+      if (d < look + ro && (dx * c + dy * sn) / d > (d < (look + ro) * 0.5 ? -0.15 : 0.25)) { const w = 1 - d / (look + ro); if (w > peligro) { peligro = w; cruz = c * dy - sn * dx; } }
     }
     if (o.m < s.m * 0.8 && dh < dp) { presa = o; dp = dh; }
   }
-  if (peligro > 0) { s.tgt = s.ang + (cruz > 0 ? -1.5 : 1.5); return; }
+  if (peligro > 0) { s.tgt = s.ang + (cruz > 0 ? -1.5 : 1.5) * (peligro > 0.5 ? 1.4 : 1); return; }   // con el peligro encima gira más fuerte
   const vagando = t < s.vaga;   // se rindió con algo: por unos segundos no persigue presas ni comida, solo patrulla
   if (!vagando && presa && s.m > 20 && Math.random() < DIF.caza) {       // intenta cerrarle el paso
-    s.tgt = Math.atan2(presa.pts[0].y + Math.sin(presa.ang) * 180 - hd.y, presa.pts[0].x + Math.cos(presa.ang) * 180 - hd.x);
+    let px = presa.pts[0].x + Math.cos(presa.ang) * 180, py = presa.pts[0].y + Math.sin(presa.ang) * 180;   // dónde estará la presa; nunca se apunta fuera de la arena
+    const dd = Math.hypot(px, py), lim = R - 300; if (dd > lim) { px *= lim / dd; py *= lim / dd; }
+    s.tgt = Math.atan2(py - hd.y, px - hd.x);
     s.turbo = dp < DIF.turbo && s.m > 30; return;
   }
   if (!vagando) {
@@ -263,6 +267,18 @@ function pensar(s) {
   // nada que comer cerca (o está rindiéndose): patrulla hacia un punto lejano, serpenteando
   if (!s.rumbo || t > s.rumboHasta || (s.rumbo.x - hd.x) ** 2 + (s.rumbo.y - hd.y) ** 2 < 220 * 220) nuevoRumbo(s);
   s.tgt = Math.atan2(s.rumbo.y - hd.y, s.rumbo.x - hd.x) + Math.sin(t * 1.7 + s.h) * 0.35;
+}
+// Orilla: ANTES de cada paso, un bot que se acerca a la orilla yendo hacia afuera gira hacia el centro. El margen crece con su velocidad (turbo) y con lo mal que gira
+// (las serpientes grandes giran peor), así siempre le alcanza para dar la vuelta. Se revisa en cada cuadro, no solo cuando «piensa».
+function margenOrilla(s) {
+  const r = rad(s.m), v = (s.turbo ? VEL_TURBO : VEL) * DIF.vel, g = GIRO * Math.max(0.45, 1 - r / 60) * DIF.giro;
+  return 150 + 2.4 * v / g + r * 2 + v * 0.3;
+}
+function guardarOrilla(s) {
+  const hd = s.pts[0];
+  if (Math.hypot(hd.x, hd.y) < R - margenOrilla(s)) return;
+  if (hd.x * Math.cos(s.ang) + hd.y * Math.sin(s.ang) <= 0) return;   // ya va hacia adentro
+  s.tgt = Math.atan2(-hd.y, -hd.x); s.turbo = false;
 }
 function revisarVueltas(s) {   // se llama cada cuadro para los bots vivos
   if (!s.bot || s.rot < ROT_VUELTAS) return;
@@ -488,6 +504,7 @@ function actualizar(dt) {
   for (const s of serps) {
     if (s.muerta) { if (s.bot && (s.rea -= dt) <= 0) aparecerBot(s); continue; }
     if (s.bot && t >= s.prox) { pensar(s); s.prox = t + DIF.espera[0] + Math.random() * DIF.espera[1]; }
+    if (s.bot) guardarOrilla(s);
     mover(s, dt); comerComida(s); revisarVueltas(s);
   }
   // choques (el primero que choca cae; se revisa con las posiciones ya movidas)
@@ -690,7 +707,7 @@ for (const [id, k] of [["a-musica", "musica"], ["a-sonidos", "sonidos"]]) $(id).
   pintarAjustes();
 });
 // ---------- Partida rápida: cada dificultad enseña su récord ----------
-function pintarRapida() { for (const k of [1, 2, 3]) $("r-nota" + k).textContent = DIFICULTADES[k].nota + " · 🏆 Récord: " + (prog.rapida[k] || 0); }
+function pintarRapida() { for (const k of [1, 2, 3]) { $("r-rec" + k).textContent = "🏆 " + (prog.rapida[k] || 0); $("r-dif" + k).setAttribute("aria-label", "Bots " + DIFICULTADES[k].nombre.toLowerCase() + ". " + DIFICULTADES[k].nota + " Récord: " + (prog.rapida[k] || 0)); $("r-dif" + k).title = DIFICULTADES[k].nombre + ": " + DIFICULTADES[k].nota; } }
 pintarOpciones(); pintarMenu(); pintarAjustes(); pintarRapida();
 // Arranque: directo al nivel donde va el jugador (o el 1), con la capa «Comenzar». El menú principal se alcanza desde ☰ Pausa → Menú principal.
 irAListo(nivelActual());

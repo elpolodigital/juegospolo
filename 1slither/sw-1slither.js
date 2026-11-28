@@ -5,7 +5,7 @@
 // - Misma estrategia que sw.js: primero la red (así siempre ves la versión nueva) y, sin conexión o si tarda más de 3 s, la copia guardada.
 // - Su caché se llama «app-slither-vN» (NO empieza con «juegos-», para que sw.js del portal no la borre al actualizarse).
 // CUÁNDO SUBIR VERSION: solo si agregas o quitas archivos de la lista de abajo (los archivos que ya están se actualizan solos con la red).
-const VERSION = 2;
+const VERSION = 3;
 const CACHE = "app-slither-v" + VERSION;
 const ESPERA_RED = 3000;
 
@@ -18,7 +18,7 @@ const ARCHIVOS = [
   "../compartido/pantalla-completa.js", "../compartido/fondo-madera.js",
   "../compartido/cola-puntos.js", "../compartido/progreso.js", "../compartido/jugador.js", "../compartido/firebase.js", "../compartido/configs.js",
   "../compartido/menu-pausa.js", "../compartido/almacen.js", "../compartido/mapa-niveles.js", "../compartido/etapas-mapa.js", "../compartido/geografia-mapa.js",
-  "../imagenes/fondomaderaclara.webp", "../imagenes/fondomaderaoscura.webp",
+  "../imagenes/fondomaderaclara.webp", "../imagenes/fondomaderaoscura.webp", "../imagenes/slither.webp",
 ];
 // Banderas del mapa (ISO en minúsculas). Se guardan «lo mejor posible»: si alguna falla no se cancela la instalación (se guardan al verlas).
 const BANDERAS = "MX GT HN SV NI CR PA CU DO HT CO VE EC PE BR BO PY CL AR UY BZ JM GY SR US UZ LI GM ES UG TJ LY IL MM NO AD BI IT EE TN RW BS NZ DM BN NA FJ KR UA SM MH CA AF PG CF FR MR RS LK HR MC OM SS BA TH VN FI AM BD VA MV LT RO GD MG PL SN BJ TZ CY SE BH MA KN PT ME CV AZ SC AO SB BG CG ZM LC AG GE PK KH TR TV GH DK WS SZ ER SG VU DE AU AT BW AL LV YE BF ST CZ NP SO BB MK CH GA AE KI IQ PH NE SL PS IN MZ KZ DZ IR IE TM SA LA MT VC BY ZA KM KE NR GB ML SY CI KW LU DJ NL MN ET TD CD GN LB MY ZW TL BE GQ SD TT GR PW BT RU ID LR CM SI TG MU KP SK LS QA IS MD NG JO FM JP HU MW TO GW EG KG CN".split(" ").map((c) => "../imagenes-banderas/" + c.toLowerCase() + ".svg");

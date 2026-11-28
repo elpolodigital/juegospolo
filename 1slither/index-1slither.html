@@ -9,6 +9,7 @@
   <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
   <!-- Instalar SOLO este juego: manifest e iconos propios (no los del portal) y service worker propio (sw-1slither.js, lo registra instalar-1slither.js) -->
   <link rel="manifest" href="manifest-1slither.webmanifest" />
+  <link rel="icon" type="image/webp" href="../imagenes/slither.webp" />   <!-- iconito de la pestaña del navegador: la misma imagen de la tarjeta del portal -->
   <link rel="apple-touch-icon" href="iconos-slither/icono-180-1slither.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -32,6 +33,12 @@
     body:not([data-estado="menu"]):not([data-estado="listo"]) #btn-sesion { display: none; }   /* 👤 solo en la pantalla de inicio */
     .hud-der .chip:empty { display: none; }   /* sin texto todavía (antes de que cargue el juego) no se dibuja la píldora vacía */
     #btn-sesion { --t: 40px; margin-bottom: 5px; }
+    /* Partida rápida: tres cuadros en fila (emoji, nombre y récord) en lugar de barras en lista */
+    .rapida-nota { margin: -6px 0 12px; color: #b0b4bd; font-size: .8rem; line-height: 1.3; }
+    .rapida-fila { display: flex; justify-content: center; gap: 10px; }
+    .rapida-fila .b3d { --t: min(98px, calc((100vw - 72px) / 3)); flex-direction: column; gap: 3px; margin-bottom: 5px; font-size: 14px; font-weight: 800; line-height: 1.1; }
+    .rapida-fila .b3d .b-ico { margin: 0; font-size: 34px; line-height: 1; }
+    .rapida-fila .b3d small { position: relative; font-size: 12px; font-weight: 700; opacity: .95; }
     .info-texto { text-align: left; font-size: .9rem; line-height: 1.4; color: #dfe2e8; }
     .info-texto p { margin: 0 0 8px; }
     .pausa-panel .info-texto + .b3d { margin-top: 6px; }
@@ -124,13 +131,13 @@
   <div id="rapida" class="pausa-fondo" role="dialog" aria-modal="true" aria-label="Partida rápida" hidden>
     <div class="pausa-panel">
       <h2>⚡ Partida rápida</h2>
+      <p class="rapida-nota">Elige la dificultad de los bots. Sin metas ni puntos; se guarda tu mejor largo de cada una.</p>
       <div class="pausa-opciones">
-        <button class="b3d txt b-verde" id="r-dif1" type="button"><span class="b-ico">😬</span><span>Fácil</span></button>
-        <small class="pausa-ayuda" id="r-nota1">Bots tranquilos que casi no cazan.</small>
-        <button class="b3d txt b-azul" id="r-dif2" type="button"><span class="b-ico">😐</span><span>Normal</span></button>
-        <small class="pausa-ayuda" id="r-nota2">Bots como los de siempre.</small>
-        <button class="b3d txt b-rojo" id="r-dif3" type="button"><span class="b-ico">😡</span><span>Difícil</span></button>
-        <small class="pausa-ayuda" id="r-nota3">Bots rápidos que cazan con turbo.</small>
+        <div class="rapida-fila">
+          <button class="b3d b-verde" id="r-dif1" type="button"><span class="b-ico">😬</span><span>Fácil</span><small id="r-rec1">🏆 0</small></button>
+          <button class="b3d b-azul" id="r-dif2" type="button"><span class="b-ico">😐</span><span>Normal</span><small id="r-rec2">🏆 0</small></button>
+          <button class="b3d b-rojo" id="r-dif3" type="button"><span class="b-ico">😡</span><span>Difícil</span><small id="r-rec3">🏆 0</small></button>
+        </div>
         <button class="b3d txt b-cielo" type="button" data-cerrar><span class="b-ico">✖</span><span>Volver</span></button>
       </div>
     </div>
