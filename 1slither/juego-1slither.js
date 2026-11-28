@@ -79,19 +79,22 @@ const puntaje = (m) => Math.round(m * 10);
 // con la cuenta (compartido/progreso.js); al unir gana el mayor de cada dato. (Antes el récord era un número suelto en «slither_record».)
 const CLAVE_PROG = "slither_progreso_v1";
 const LIMITE_PROG = 22600;   // tope del PROGRESO guardado (no de los niveles que existen hoy): si luego vuelven los 22 600 niveles, nadie pierde lo que ya pasó
-const HAY_MAPA = TOTAL > 1;  // con un solo nivel no hay mapa de niveles que mostrar
+const HAY_MAPA = true;       // el botón «Niveles» de la pantalla de inicio abre el mapa estándar aunque hoy solo exista el nivel 1
 const entero = (v, a, b, d) => Math.max(a, Math.min(b, Math.floor(Number(v)) || d));
-const normProg = (p) => { if (typeof p === "number") p = { record: p }; p = p || {}; return { record: entero(p.record, 0, 1e9, 0), max: entero(p.max, 1, LIMITE_PROG, 1), hecho: entero(p.hecho, 0, LIMITE_PROG, 0) }; };
+// rapida = récords de la Partida rápida por dificultad de los bots: { 1: 😬 Fácil, 2: 😐 Normal, 3: 😡 Difícil } (índices de DIFICULTADES). Lo guardado antes, sin «rapida», se lee como 0.
+const normProg = (p) => { if (typeof p === "number") p = { record: p }; p = p || {}; const r = p.rapida || {}; return { record: entero(p.record, 0, 1e9, 0), max: entero(p.max, 1, LIMITE_PROG, 1), hecho: entero(p.hecho, 0, LIMITE_PROG, 0), rapida: { 1: entero(r[1], 0, 1e9, 0), 2: entero(r[2], 0, 1e9, 0), 3: entero(r[3], 0, 1e9, 0) } }; };
 const unirProg = (a, b) => {
   if (a == null && b == null) return null;
   a = normProg(a); b = normProg(b);
-  return { record: Math.max(a.record, b.record), max: Math.max(a.max, b.max), hecho: Math.max(a.hecho, b.hecho) };
+  return { record: Math.max(a.record, b.record), max: Math.max(a.max, b.max), hecho: Math.max(a.hecho, b.hecho), rapida: { 1: Math.max(a.rapida[1], b.rapida[1]), 2: Math.max(a.rapida[2], b.rapida[2]), 3: Math.max(a.rapida[3], b.rapida[3]) } };
 };
 let prog = normProg(null);
 try { const g = localStorage.getItem(CLAVE_PROG); prog = normProg(g ? JSON.parse(g) : Number(localStorage.getItem("slither_record")) || null); } catch (e) {}
 let record = prog.record;
+let rapida = null;   // 1, 2 o 3 = Partida rápida con esa dificultad de bots; null = Modo libre o un nivel
+const recordActual = () => (rapida ? prog.rapida[rapida] : record);   // el récord que se ve y se bate en la partida de ahora
 const nivelActual = () => Math.min(prog.max, TOTAL);   // el nivel que se juega al «Continuar» (nunca pasa de los que existen)
-const pintarRecord = () => { $("record").textContent = nivel ? "" : "Récord: " + Math.round(record); };
+const pintarRecord = () => { $("record").textContent = nivel ? "" : "Récord: " + Math.round(recordActual()); };
 let nube = null;
 function guardarProg() {
   prog.record = Math.max(prog.record, record);
@@ -103,7 +106,7 @@ import("../compartido/progreso.js").then((m) => {
   nube = m.conectar(ID, {
     clave: CLAVE_PROG,
     fusionar: unirProg,
-    alCambiar: (v) => { prog = normProg(v); record = prog.record; pintarRecord(); pintarMenu(); pintarOpciones(); mapaNiveles.refrescar(); },
+    alCambiar: (v) => { prog = normProg(v); record = prog.record; pintarRecord(); pintarMenu(); pintarOpciones(); pintarRapida(); mapaNiveles.refrescar(); },
   });
 }).catch(() => {});
 try { $("nombre").value = localStorage.getItem("slither_nombre") || ""; } catch (e) {}
@@ -310,7 +313,7 @@ function crearMundo() {
 function menuBoton() {   // ESTANDARES-juegos.md 7.4: oculto en el menú principal; «Pausa» en partida y «Atrás» en el resto
   const b = $("btn-menu"), enPartida = estado === "jugando" || estado === "listo";
   document.body.dataset.estado = estado;
-  b.hidden = estado === "menu";
+  b.hidden = estado === "menu" || estado === "listo";   // en la pantalla de inicio (capa «Comenzar») no se muestra ☰
   $("txt-menu").textContent = enPartida ? "Pausa" : "Atrás";
   b.title = enPartida ? "Pausa" : "Volver al menú principal";
 }
@@ -327,7 +330,8 @@ function puntoSeguro() {
   }
   return mejor;
 }
-function iniciar(n) {   // n = número de nivel; sin n = Juego libre
+function iniciar(n, r) {   // n = número de nivel; sin n = Juego libre; r = 1, 2 o 3 (sin n) = Partida rápida con esa dificultad
+  rapida = n ? null : (r || null); if (rapida) cfg.dif = rapida;
   nivel = n ? nivelDe(n) : null;
   if (mundoCfg !== claveCfg()) crearMundo();   // el nivel trae sus propios bots y su propio mapa
   let nombre;
@@ -355,9 +359,9 @@ function botonesFin(enNivel, gano) {   // «Siguiente nivel», «Mapa de niveles
   $("sig").hidden = !hay;
   $("otra").className = "b3d txt " + (hay ? "b-azul" : "grande b-verde");   // el primer botón de la ventana es el más grande
   $("otra").innerHTML = enNivel ? (gano ? '<span class="b-ico">🔄</span>&nbsp;Repetir nivel' : '<span class="b-ico">🔁</span>&nbsp;Reintentar') : '<span class="b-ico">🔄</span>&nbsp;Jugar otra vez';
-  $("aMapa").hidden = !enNivel;
-  $("aMapa").innerHTML = HAY_MAPA ? '<span class="b-ico">🗺️</span>&nbsp;Mapa de niveles' : '<span class="b-ico">🚪</span>&nbsp;Menú principal';
-  $("aAjustes").hidden = enNivel;
+  $("aMapa").hidden = !(enNivel || rapida);
+  $("aMapa").innerHTML = enNivel && HAY_MAPA ? '<span class="b-ico">🗺️</span>&nbsp;Mapa de niveles' : '<span class="b-ico">🚪</span>&nbsp;Menú principal';
+  $("aAjustes").hidden = enNivel || !!rapida;
 }
 function finalizar() {   // el jugador murió
   if (estado !== "jugando") return;
@@ -370,7 +374,7 @@ function finalizar() {   // el jugador murió
   } else {
     $("finTexto").textContent = "Largo máximo: " + puntaje(maxM) + " · Tiempo: " + tiempoTxt() +
       " · Serpientes derrotadas: " + matados + (PUNTOS_LIBRE && pts ? " · +" + pts + " puntos para tu perfil (se envían cuando haya internet y hayas entrado con Google)" : "") +
-      (puntaje(maxM) >= record && maxM > M0 ? ". ¡Nuevo récord!" : ".");
+      (puntaje(maxM) >= recordActual() && maxM > M0 ? ". ¡Nuevo récord!" : ".");
   }
   botonesFin(!!nivel, false);
   mostrar("fin", true); menuBoton();
@@ -396,22 +400,20 @@ function victoria() {   // llegó a la meta del nivel
 function salirPartida() {
   enviarPerfil();
   if (jug) { jug.muerta = true; serps = serps.filter((s) => s !== jug); jug = null; }
-  pausado = false; bt.classList.remove("activo");
-  mostrar("fin", false); mostrar("inicio", false); mostrar("menu", false); mostrar("info", false); mostrar("comenzar", false); mapaNiveles.cerrar();
+  pausado = false; rapida = null; bt.classList.remove("activo");
+  mostrar("fin", false); mostrar("inicio", false); mostrar("menu", false); mostrar("info", false); mostrar("rapida", false); mostrar("ajustes", false); mostrar("comenzar", false); mapaNiveles.cerrar();
   limpiar();
 }
 function pintarMenu() { $("txt-continuar").textContent = "Continuar · nivel " + nivelActual(); }
-function irAlMenu() {   // MENÚ PRINCIPAL
-  salirPartida(); nivel = null; pintarRecord(); pintarMenu();
-  estado = "menu"; mostrar("menu", true); menuBoton();
-  try { $("m-libre").focus({ preventScroll: true }); } catch (e) {}
+function irAlMenu() {   // «MENÚ PRINCIPAL» = la pantalla de inicio: el juego a la vista con la capa (⚡ Partida rápida · ▶ Comenzar · 📋 Niveles · ⚙️ Ajustes)
+  salirPartida(); irAListo(nivelActual());
 }
 function irAListo(n) {   // ARRANQUE: el nivel n a la vista (los bots se mueven), sin jugador, con la capa «Comenzar»
   nivel = nivelDe(n);
   if (mundoCfg !== claveCfg()) crearMundo();
   pintarRecord(); $("largo").textContent = "Largo: " + puntaje(M0) + " / " + nivel.meta;
   jug = null; pausado = false;
-  estado = "listo"; mostrar("menu", false); mostrar("comenzar", true); $("btn-comenzar").disabled = false; menuBoton();
+  estado = "listo"; mostrar("menu", false); mostrar("comenzar", true); for (const b of $("comenzar").querySelectorAll("button")) b.disabled = false; menuBoton();
   try { $("btn-comenzar").focus({ preventScroll: true }); } catch (e) {}
 }
 function irAlMapa(n) {   // lista de niveles de la etapa del nivel n (o la del jugador); al pasar el último de una etapa se ve subir el agua
@@ -425,15 +427,15 @@ function irALibre() {   // MODO LIBRE
 }
 // Pausa estándar (7.5). Niveles: Continuar · 🔄 Reiniciar nivel · 📋 Niveles · 🚪 Menú principal. Modo libre: solo Continuar y «Salir a elegir mapa y bots».
 const pausa = crearMenuPausa({
-  boton: $("btn-menu"), puedeAbrir: () => estado === "jugando" || estado === "listo",
+  boton: $("btn-menu"), puedeAbrir: () => estado === "jugando",
   alAbrir: () => { pausado = true; }, alContinuar: () => { pausado = false; },
   extras: () => (nivel ? [
     { icono: "🔄", texto: "Reiniciar nivel", clase: "b-azul", ayuda: "Vuelves a empezar este nivel con tus puntos de antes.", alElegir: () => { pausado = false; iniciar(nivel.n); } },
     HAY_MAPA && { icono: "📋", texto: "Niveles", clase: "b-azul", ayuda: "Vas a la zona de niveles. Se pierde lo avanzado en este nivel.", alElegir: () => irAlMapa(nivel.n) },
   ].filter(Boolean) : []),
-  get textoSalir() { return nivel ? "Menú principal" : "Salir a elegir mapa y bots"; },
-  ayudaSalir: () => (nivel ? "Se pierde lo avanzado en este nivel." : "La partida termina; tu mejor largo se guarda en el récord."),
-  alSalir: () => (nivel ? irAlMenu() : irALibre()),
+  get textoSalir() { return nivel || rapida ? "Menú principal" : "Salir a elegir mapa y bots"; },
+  ayudaSalir: () => (nivel ? "Se pierde lo avanzado en este nivel." : rapida ? "La partida termina; tu mejor largo se guarda en el récord de esta dificultad." : "La partida termina; tu mejor largo se guarda en el récord."),
+  alSalir: () => (nivel || rapida ? irAlMenu() : irALibre()),
 });
 // ☰ fuera de una partida = «Atrás»: vuelve al menú principal (dentro de la partida lo atiende la pausa)
 $("btn-menu").addEventListener("click", () => { if (estado !== "jugando" && estado !== "listo") irAlMenu(); });
@@ -445,10 +447,33 @@ $("m-niveles").hidden = !HAY_MAPA;   // con un solo nivel no hay mapa
 $("m-niveles").addEventListener("click", () => irAlMapa(nivelActual()));
 $("m-info").addEventListener("click", () => abrirInfo());
 $("aAjustes").addEventListener("click", irALibre);
+// Pantalla de inicio: ⚡ Partida rápida (3 dificultades) · ▶ Comenzar · 📋 Niveles · ⚙️ Ajustes
+function abrirDialogo(id) { mostrar(id, true); const b = $(id).querySelector("button:not(:disabled)"); try { b.focus({ preventScroll: true }); } catch (e) {} }
+$("i-rapida").addEventListener("click", () => { pintarRapida(); abrirDialogo("rapida"); });
+$("i-niveles").addEventListener("click", () => irAlMapa(nivelActual()));
+$("i-ajustes").addEventListener("click", () => abrirDialogo("ajustes"));
+for (const id of ["rapida", "ajustes"]) {
+  $(id).addEventListener("click", (e) => { if (e.target === $(id) || e.target.closest("[data-cerrar]")) mostrar(id, false); });
+}
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  for (const id of ["rapida", "ajustes"]) if (!$(id).hidden) { e.preventDefault(); e.stopImmediatePropagation(); mostrar(id, false); return; }
+}, true);
+for (const k of [1, 2, 3]) $("r-dif" + k).addEventListener("click", () => {   // 1 😬 Fácil · 2 😐 Normal · 3 😡 Difícil (índices de DIFICULTADES); mapa: el último elegido en el Modo libre
+  cfg.dif = k;
+  try { localStorage.setItem("slither_config", JSON.stringify(cfg)); } catch (e) {}
+  mostrar("rapida", false); iniciar(undefined, k);
+});
+$("a-libre").addEventListener("click", () => { mostrar("ajustes", false); irALibre(); });
+$("a-info").addEventListener("click", () => { mostrar("ajustes", false); abrirInfo(); });
+$("a-copia").addEventListener("click", () => {
+  mostrar("ajustes", false);
+  import("../compartido/almacen.js").then((m) => m.abrirPanelCopias()).catch(() => { const b = $("a-copia"); b.querySelector("span:last-child").textContent = "Sin conexión (ábrelo con internet una vez)"; mostrar("ajustes", true); });
+});
 $("jugar").addEventListener("click", () => iniciar());
-$("otra").addEventListener("click", () => iniciar(nivel ? nivel.n : undefined));
+$("otra").addEventListener("click", () => iniciar(nivel ? nivel.n : undefined, rapida));
 $("sig").addEventListener("click", () => iniciar(nivel.n + 1));
-$("aMapa").addEventListener("click", () => (HAY_MAPA ? irAlMapa(nivel ? nivel.n : nivelActual()) : irAlMenu()));
+$("aMapa").addEventListener("click", () => (nivel && HAY_MAPA ? irAlMapa(nivel.n) : irAlMenu()));
 $("nombre").addEventListener("keydown", (e) => { if (e.key === "Enter") iniciar(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && estado === "jugando") enviarPerfil(); });
 addEventListener("pagehide", () => { if (estado === "jugando") enviarPerfil(); });
@@ -477,7 +502,7 @@ function actualizar(dt) {
 
   if (estado === "jugando" && jug && !jug.muerta) {
     if (jug.m > maxM) maxM = jug.m;
-    if (!nivel && puntaje(maxM) > record) { record = puntaje(maxM); pintarRecord(); guardarProg(); }
+    if (!nivel && puntaje(maxM) > recordActual()) { if (rapida) prog.rapida[rapida] = puntaje(maxM); else record = puntaje(maxM); pintarRecord(); guardarProg(); }
     $("largo").textContent = "Largo: " + puntaje(jug.m) + (nivel ? " / " + nivel.meta : rango ? " · Puesto " + rango : "");
     if (nivel && puntaje(jug.m) >= nivel.meta) victoria();
   }
@@ -600,12 +625,14 @@ $("info").addEventListener("click", (e) => { if (e.target === $("info")) cerrarI
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("info").hidden) { e.preventDefault(); e.stopImmediatePropagation(); cerrarInfo(); } }, true);
 const mapaNiveles = montarMapa({
   prefijo: ID,
+  columnas: 5,
   etapas: crearEtapas({ porEtapa: POR_ETAPA }),
   progreso: () => ({ max: nivelActual(), hecho: Math.min(prog.hecho, TOTAL) }),
   jugarNivel: (n) => { mapaNiveles.cerrar(); iniciar(n); },
   // el color indica los bots, el número la meta de puntos y la letra el mapa
   infoNivel: (n) => {
     const L = nivelDe(n);
+    if (n > TOTAL) return { sub: "🚧", clase: "b-gris", aria: "próximamente" };   // todavía no existe
     return { sub: abrev(L.meta) + " " + "PMG"[L.mapa], clase: ["b-verde", "b-azul", "b-rojo"][L.dif],
       aria: "bots " + NOMBRE_DIF_NIVEL[L.dif] + ", mapa " + MAPAS[L.mapa].nombre.toLowerCase() + ", meta " + L.meta + " puntos" };
   },
@@ -642,7 +669,29 @@ import("../compartido/jugador.js").then((m) => {
     try { if (usuario) await m.salir(); else await m.entrar(); } catch (e) { console.warn("sesión:", e.code || e.message); }
   });
 }).catch(() => { $("btn-sesion").addEventListener("click", () => { $("txt-sesion").textContent = "Sin conexión"; setTimeout(() => { $("txt-sesion").textContent = "Iniciar sesión"; }, 2500); }); });
-pintarOpciones(); pintarMenu();
+// ---------- Ajustes de sonido: 🎵 música y 🔊 sonidos. Se guardan en el aparato (slither_ajustes_v1). OJO: Slither todavía NO tiene sonido; cuando se agregue,
+// el código de audio debe revisar «ajustes.musica» y «ajustes.sonidos» antes de sonar (y llamar a pintarAjustes() si cambian desde otro sitio). ----------
+const CLAVE_AJUSTES = "slither_ajustes_v1";
+let ajustes = { musica: true, sonidos: true };
+try { const g = JSON.parse(localStorage.getItem(CLAVE_AJUSTES)) || {}; ajustes = { musica: g.musica !== false, sonidos: g.sonidos !== false }; } catch (e) {}
+function pintarAjustes() {
+  const filas = [["a-musica", "musica", "🎵", "Silenciar música", "Música silenciada (tocar para activar)"], ["a-sonidos", "sonidos", "🔊", "Silenciar sonidos", "Sonidos silenciados (tocar para activar)"]];
+  for (const [id, k, ico, textoOn, textoOff] of filas) {
+    const b = $(id), on = ajustes[k];
+    b.className = "b3d txt " + (on ? "b-azul" : "b-cielo");
+    b.querySelector(".b-ico").textContent = on ? ico : "🔇";
+    b.lastElementChild.textContent = on ? textoOn : textoOff;
+    b.setAttribute("aria-pressed", String(!on));   // pulsado = silenciado
+  }
+}
+for (const [id, k] of [["a-musica", "musica"], ["a-sonidos", "sonidos"]]) $(id).addEventListener("click", () => {
+  ajustes[k] = !ajustes[k];
+  try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(ajustes)); } catch (e) {}
+  pintarAjustes();
+});
+// ---------- Partida rápida: cada dificultad enseña su récord ----------
+function pintarRapida() { for (const k of [1, 2, 3]) $("r-nota" + k).textContent = DIFICULTADES[k].nota + " · 🏆 Récord: " + (prog.rapida[k] || 0); }
+pintarOpciones(); pintarMenu(); pintarAjustes(); pintarRapida();
 // Arranque: directo al nivel donde va el jugador (o el 1), con la capa «Comenzar». El menú principal se alcanza desde ☰ Pausa → Menú principal.
 irAListo(nivelActual());
 requestAnimationFrame(cuadro);

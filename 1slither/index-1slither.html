@@ -29,7 +29,7 @@
     .btn-turbo.activo { display: inline-flex; }
     /* Arriba a la derecha: Largo y Récord solo en partida; «👤 Iniciar sesión» solo en el menú principal (siempre el último de la fila) */
     body:not([data-estado="jugando"]):not([data-estado="fin"]):not([data-estado="listo"]) .hud-der .chip { display: none; }
-    body:not([data-estado="menu"]) #btn-sesion { display: none; }
+    body:not([data-estado="menu"]):not([data-estado="listo"]) #btn-sesion { display: none; }   /* 👤 solo en la pantalla de inicio */
     .hud-der .chip:empty { display: none; }   /* sin texto todavía (antes de que cargue el juego) no se dibuja la píldora vacía */
     #btn-sesion { --t: 40px; margin-bottom: 5px; }
     .info-texto { text-align: left; font-size: .9rem; line-height: 1.4; color: #dfe2e8; }
@@ -38,7 +38,9 @@
     /* Capa de inicio: cubre la arena (transparentosa) con el botón verde «Comenzar». Queda por debajo de 🎮, ☰ y el chip de Largo. */
     .capa-comenzar { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(16,17,20,.38); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
     .capa-comenzar[hidden] { display: none; }
-    .capa-comenzar .b3d.grande { min-width: 200px; }
+    .capa-comenzar { flex-direction: column; justify-content: flex-start; gap: 12px; overflow-y: auto; padding: 56px 12px 12px; }
+    .capa-comenzar > :first-child { margin-top: auto; } .capa-comenzar > :last-child { margin-bottom: auto; }
+    .capa-comenzar .b3d { min-width: 220px; }
     #fin .sobre-texto { max-width: min(92vw, 420px); }
     #fin .sobre-texto div { font-size: .92rem; line-height: 1.35; }
   </style>
@@ -47,7 +49,7 @@
   <canvas id="lienzo"></canvas>
   <nav class="nav-juego" aria-label="Navegación">
     <a class="b3d txt b-azuloscuro" id="btn-portal" href="../" title="Volver al portal de juegos"><span class="b-ico">🎮</span> Portal de Juegos</a>
-    <button class="b3d txt b-cielo" id="btn-menu" type="button" title="Pausa"><span class="b-ico">☰</span> <span id="txt-menu">Pausa</span></button>
+    <button class="b3d txt b-cielo" id="btn-menu" type="button" title="Pausa" hidden><span class="b-ico">☰</span> <span id="txt-menu">Pausa</span></button>
   </nav>
   <div class="hud hud-der">
     <span class="chip" id="largo"></span>
@@ -101,7 +103,8 @@
         <p>Guía tu serpiente, come las bolitas de colores para crecer y haz que otras serpientes choquen contra ti. Si tu cabeza toca el cuerpo de otra o la orilla del mapa, pierdes y te vuelves comida.</p>
         <p>Las bolitas <b>doradas</b> son raras y valen 10 veces más. Acelerar ⚡ te hace más rápido, pero gasta largo.</p>
         <p><b>Niveles:</b> llega a los puntos de la meta (tu Largo) sin que te choquen. El color del botón dice qué bots enfrentas (verde fáciles, azul normales, rojo difíciles), el número es la meta y la letra el tamaño del mapa (P, M o G).</p>
-        <p><b>♾️ Modo libre:</b> sin metas ni puntos; eliges la dificultad de los bots y el tamaño del mapa y guardas tu récord de Largo.</p>
+        <p><b>⚡ Partida rápida:</b> una partida sin metas ni puntos con bots Fáciles, Normales o Difíciles; guarda tu mejor largo de cada dificultad.</p>
+        <p><b>♾️ Modo libre</b> (en ⚙️ Ajustes): sin metas ni puntos; eliges la dificultad de los bots y el tamaño del mapa y guardas tu récord de Largo.</p>
         <p><b>Celular:</b> arrastra el dedo para girar; mantén ⚡ para acelerar.<br><b>Computadora:</b> mueve el mouse (clic sostenido o espacio = acelerar), o usa flechas/WASD.</p>
       </div>
       <button class="b3d txt b-verde" id="infoVolver" type="button" style="--t:50px"><span class="b-ico">✔</span>&nbsp;Entendido</button>
@@ -111,7 +114,42 @@
   <!-- CAPA DE INICIO: al abrir el juego se ve el nivel del jugador (con los bots moviéndose) tapado por esta capa. Ya viene visible en el HTML (y el menú principal oculto)
        para que no haya un primer pantallazo con otra pantalla antes de que cargue el juego; el botón se habilita solo cuando el juego está listo. -->
   <div id="comenzar" class="capa-comenzar">
+    <button class="b3d txt b-morado" id="i-rapida" type="button" disabled><span class="b-ico">⚡</span>&nbsp;Partida rápida</button>
     <button class="b3d txt grande b-verde" id="btn-comenzar" type="button" disabled><span class="b-ico">▶</span>&nbsp;Comenzar</button>
+    <button class="b3d txt b-azul" id="i-niveles" type="button" disabled><span class="b-ico">📋</span>&nbsp;Niveles</button>
+    <button class="b3d txt b-cielo" id="i-ajustes" type="button" disabled><span class="b-ico">⚙️</span>&nbsp;Ajustes</button>
+  </div>
+
+  <!-- PARTIDA RÁPIDA: partida sin metas ni puntos, eligiendo la dificultad de los bots (3 de las 5 del Modo libre) -->
+  <div id="rapida" class="pausa-fondo" role="dialog" aria-modal="true" aria-label="Partida rápida" hidden>
+    <div class="pausa-panel">
+      <h2>⚡ Partida rápida</h2>
+      <div class="pausa-opciones">
+        <button class="b3d txt b-verde" id="r-dif1" type="button"><span class="b-ico">😬</span><span>Fácil</span></button>
+        <small class="pausa-ayuda" id="r-nota1">Bots tranquilos que casi no cazan.</small>
+        <button class="b3d txt b-azul" id="r-dif2" type="button"><span class="b-ico">😐</span><span>Normal</span></button>
+        <small class="pausa-ayuda" id="r-nota2">Bots como los de siempre.</small>
+        <button class="b3d txt b-rojo" id="r-dif3" type="button"><span class="b-ico">😡</span><span>Difícil</span></button>
+        <small class="pausa-ayuda" id="r-nota3">Bots rápidos que cazan con turbo.</small>
+        <button class="b3d txt b-cielo" type="button" data-cerrar><span class="b-ico">✖</span><span>Volver</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AJUSTES -->
+  <div id="ajustes" class="pausa-fondo" role="dialog" aria-modal="true" aria-label="Ajustes" hidden>
+    <div class="pausa-panel">
+      <h2>⚙️ Ajustes</h2>
+      <div class="pausa-opciones">
+        <button class="b3d txt b-azul" id="a-musica" type="button" aria-pressed="false"><span class="b-ico">🎵</span><span>Silenciar música</span></button>
+        <button class="b3d txt b-azul" id="a-sonidos" type="button" aria-pressed="false"><span class="b-ico">🔊</span><span>Silenciar sonidos</span></button>
+        <button class="b3d txt b-morado" id="a-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
+        <small class="pausa-ayuda">5 dificultades de bots y 3 tamaños de mapa; guarda tu récord.</small>
+        <button class="b3d txt b-azul" id="a-info" type="button"><span class="b-ico">ℹ️</span><span>Cómo se juega</span></button>
+        <button class="b3d txt b-oro" id="a-copia" type="button"><span class="b-ico">💾</span><span>Copia de seguridad</span></button>
+        <button class="b3d txt b-cielo" type="button" data-cerrar><span class="b-ico">✖</span><span>Cerrar</span></button>
+      </div>
+    </div>
   </div>
 
   <!-- FIN de partida: «sobre el tablero» (sección 6). El primer botón es el más grande -->

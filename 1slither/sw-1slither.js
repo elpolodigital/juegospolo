@@ -5,7 +5,7 @@
 // - Misma estrategia que sw.js: primero la red (así siempre ves la versión nueva) y, sin conexión o si tarda más de 3 s, la copia guardada.
 // - Su caché se llama «app-slither-vN» (NO empieza con «juegos-», para que sw.js del portal no la borre al actualizarse).
 // CUÁNDO SUBIR VERSION: solo si agregas o quitas archivos de la lista de abajo (los archivos que ya están se actualizan solos con la red).
-const VERSION = 1;
+const VERSION = 2;
 const CACHE = "app-slither-v" + VERSION;
 const ESPERA_RED = 3000;
 
@@ -17,7 +17,7 @@ const ARCHIVOS = [
   "../compartido/estilos.css", "../compartido/inmersivo.css",
   "../compartido/pantalla-completa.js", "../compartido/fondo-madera.js",
   "../compartido/cola-puntos.js", "../compartido/progreso.js", "../compartido/jugador.js", "../compartido/firebase.js", "../compartido/configs.js",
-  "../compartido/menu-pausa.js", "../compartido/mapa-niveles.js", "../compartido/etapas-mapa.js", "../compartido/geografia-mapa.js",
+  "../compartido/menu-pausa.js", "../compartido/almacen.js", "../compartido/mapa-niveles.js", "../compartido/etapas-mapa.js", "../compartido/geografia-mapa.js",
   "../imagenes/fondomaderaclara.webp", "../imagenes/fondomaderaoscura.webp",
 ];
 // Banderas del mapa (ISO en minúsculas). Se guardan «lo mejor posible»: si alguna falla no se cancela la instalación (se guardan al verlas).
