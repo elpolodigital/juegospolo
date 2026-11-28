@@ -1,10 +1,10 @@
 // Ruta: bombas/juego-bombas.js
 // Juego «Bombas» (estilo Bomberman). Las REGLAS viven en logica-bombas.js; aquí están la pantalla, el sonido, los controles, los menús y el progreso.
-// INICIO CON MAPA (ESTANDARES-juegos.md, sección 13, como Puzle deslizante): al abrir se ve UNA sola vez la pantalla de inicio (♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes);
-// de ahí en adelante el «menú principal» es el mapa de un solo país donde va el jugador (compartido/mapa-niveles.js con unPais). El ☰ y «salir» siempre llevan al mapa.
+// INICIO CON MAPA (ESTANDARES-juegos.md, sección 13): SIN pantalla de inicio. Al abrir se ve directo el mapa de un solo país donde va el jugador (México si es nuevo), con «▶ Jugar» en el centro
+// y 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info arriba (compartido/mapa-niveles.js con unPais). Ese mapa ES el menú principal: el ☰ y «salir» siempre llevan a él; ⚙️ Ajustes va en la esquina, en el lugar del ☰.
 // Mapa solo de países (sección 4A-bis): 195 países × 20 niveles = 3 900. Los niveles NO se generan todavía (sección 10): al tocar uno se avisa «🚧 Los niveles todavía no están creados».
 
-import { DURACION_FUEGO, DIFICULTADES_LIBRE, BOTS, MAX_BOMBAS, MAX_ALCANCE, PASO_JUGADOR, nuevaRonda, paso, puertaAbierta } from "./logica-bombas.js";
+import { DURACION_FUEGO, DIFICULTADES_LIBRE, BOTS, MAX_BOMBAS, MAX_ALCANCE, MAX_VIDAS, PASO_JUGADOR, NIVELES_VELOCIDAD, nuevaRonda, paso, puertaAbierta } from "./logica-bombas.js";
 import { encolarPuntos, leerCola, guardarCola } from "../compartido/cola-puntos.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { crearEtapas } from "../compartido/etapas-mapa.js";
@@ -51,6 +51,8 @@ function sonido(tipo) {
     case "bloque": tono(300, 0.06, { tipo: "square", hasta: 150, vol: 0.05 }); break;
     case "enemigo": tono(500, 0.2, { tipo: "triangle", hasta: 200 }); break;
     case "puerta": [392, 523, 659].forEach((f, i) => tono(f, 0.12, { tipo: "triangle", vol: 0.08, retraso: i * 0.07 })); break;
+    case "vida": [523, 659, 784, 1047, 1319].forEach((f, i) => tono(f, 0.12, { tipo: "triangle", vol: 0.09, retraso: i * 0.06 })); break;
+    case "escudo": tono(900, 0.08, { tipo: "square", vol: 0.07 }); tono(500, 0.3, { tipo: "triangle", hasta: 250, vol: 0.12, retraso: 0.05 }); break;   // 🛡️ se rompe
     case "item": [660, 880, 1100].forEach((f, i) => tono(f, 0.1, { tipo: "square", vol: 0.06, retraso: i * 0.06 })); break;
     case "muerte": tono(400, 0.5, { tipo: "sawtooth", hasta: 70, vol: 0.14 }); break;
     case "gano": [523, 659, 784, 1047].forEach((f, i) => tono(f, 0.2, { tipo: "triangle", retraso: i * 0.1 })); break;
@@ -74,8 +76,8 @@ elSonido.addEventListener("click", () => {
 });
 
 // ---------- Estado ----------
-// estado (la pantalla): "inicio" | "libre" (opciones del Modo libre) | "mapa" (el mapa es el menú principal) | "jugando" | "fin" (perdiste)
-let E = null, estado = "inicio", modo = "libre", ronda = 1, nivel = 1;
+// estado (la pantalla): "mapa" (el menú principal; lo primero que se ve) | "libre" (opciones del Modo libre) | "jugando" | "fin" (perdiste)
+let E = null, estado = "mapa", modo = "libre", ronda = 1, nivel = 1;
 let pausado = false, enviadosPerfil = 0, destello = 0, reiniciando = false;
 
 // ---------- Modo libre: dificultad elegida (se recuerda en el dispositivo; clave _v1 para que entre en la copia de almacen.js) ----------
@@ -133,10 +135,47 @@ function enviarPerfilLibre() {
   darPuntosPerfil(debe);
 }
 
-// ---------- Sesión: chip arriba a la derecha (solo muestra quién eres; el acceso con Google está en el portal) ----------
-elSesion.textContent = "Sin sesión";
+// ---------- Instalar SOLO este juego (manifest-bombas.webmanifest + sw-bombas.js; no baja ningún otro juego del portal; sección 13.9) ----------
+// ES_APP_SOLA = abierto desde SU PROPIO ícono instalado (start_url trae «?app=1»; se recuerda en sessionStorage por si se recarga). Ahí el portal no existe:
+// se oculta 🎮 (llevaría fuera del alcance de la app) y «Sin sesión» pasa a ser un botón para iniciar sesión (sin portal no habría dónde hacerlo).
+// Abierto dentro de la app del portal o en el navegador, todo sigue como siempre.
+const ES_APP_SOLA = (() => {
+  try { if (new URLSearchParams(location.search).has("app")) sessionStorage.setItem("bombas_app", "1"); } catch (e) {}
+  let marca = false; try { marca = sessionStorage.getItem("bombas_app") === "1"; } catch (e) {}
+  return marca && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true);
+})();
+if (ES_APP_SOLA) $("btn-portal").hidden = true;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw-bombas.js", { scope: "./" }).catch(() => {});
+
+const yaEnApp = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+let eventoInstalar = (window.__pwa && window.__pwa.evento) || null;
+let notaInstalar = () => {};                      // la fija la ventana de Ajustes mientras está abierta (muestra el mensaje ahí dentro)
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); eventoInstalar = e; });
+addEventListener("appinstalled", () => { eventoInstalar = null; notaInstalar("✅ Listo: busca «Bombas» en tu pantalla de inicio."); });
+async function instalarJuego() {
+  if (eventoInstalar) { const e = eventoInstalar; eventoInstalar = null; e.prompt(); await e.userChoice.catch(() => {}); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const otraApp = /FBAN|FBAV|Instagram|WhatsApp|MicroMessenger|TikTok|Snapchat|Line\/|; wv\)/i.test(navigator.userAgent);
+  notaInstalar(ios ? "En iPhone/iPad: toca Compartir (el cuadro con la flecha) y luego «Agregar a pantalla de inicio»."
+    : otraApp ? "Estás en el navegador interno de otra app (WhatsApp, Facebook, Instagram…) y ahí no se puede instalar. Toca ⋮ y elige «Abrir en Chrome»."
+    : "Abre el menú de Chrome (⋮) y elige «Instalar aplicación» o «Agregar a la pantalla de inicio». Si no aparece, comprueba que no estés en modo incógnito y que Chrome esté actualizado.");
+}
+
+// ---------- Sesión: chip arriba a la derecha. En el navegador solo muestra quién eres (el acceso con Google está en el portal); en la app instalada sola es un botón ----------
+let haySesion = false;
+elSesion.textContent = ES_APP_SOLA ? "👤 Iniciar sesión" : "Sin sesión";
+elSesion.classList.toggle("tocable", ES_APP_SOLA);
+elSesion.addEventListener("click", async () => {
+  if (!ES_APP_SOLA || haySesion) return;
+  try { await (await import("../compartido/jugador.js")).entrar(); }
+  catch (e) { aviso("No se pudo iniciar sesión. Revisa tu conexión."); }
+});
 import("../compartido/jugador.js").then(({ alCambiarSesion }) =>
-  alCambiarSesion((u) => { elSesion.textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })
+  alCambiarSesion((u) => {
+    haySesion = !!u;
+    elSesion.textContent = u ? (u.displayName || "Jugador") : ES_APP_SOLA ? "👤 Iniciar sesión" : "Sin sesión";
+    elSesion.classList.toggle("tocable", ES_APP_SOLA && !u);
+  })
 ).catch(() => {});
 
 // Aviso corto flotante (el juego no usa alert ni confirm)
@@ -156,18 +195,19 @@ function aviso(texto) {
 const el = (tag, clase, texto) => { const x = document.createElement(tag); if (clase) x.className = clase; if (texto != null) x.textContent = texto; return x; };
 
 // ---------- Pantallas ----------
-// «inicio» (se ve una sola vez) · «libre» (opciones del Modo libre) · «mapa» (el mapa dibuja su propia pantalla encima de todo) · «jugando» · «fin»
+// «mapa» (el mapa dibuja su propia pantalla encima de todo) · «libre» (opciones del Modo libre) · «jugando» · «fin»
 let mapaEnPrincipal = true;                        // ¿el mapa está en su vista principal (la del país)? Ahí el ☰ no se ve: el mapa ES el menú principal
 function pintarBotonMenu() {
   const enMapa = estado === "mapa";
-  btnMenu.hidden = estado === "inicio" || (enMapa && mapaEnPrincipal);
+  const sinMenu = enMapa && mapaEnPrincipal;       // vista principal del mapa: el ☰ no se ve y el ⚙️ ocupa su lugar (nunca los dos a la vez)
+  btnMenu.hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
   const texto = enMapa ? "Atrás" : estado === "jugando" && modo === "libre" ? "Pausa" : "Volver al menú principal";   // tabla de la sección 13.3
   btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
 }
 function mostrar(p) {
   estado = p;
   if (p !== "mapa") mapa.cerrar();
-  $("pantalla-inicio").hidden = p !== "inicio";
   $("pantalla-libre").hidden = p !== "libre";
   const enJuego = p === "jugando" || p === "fin";
   $("barra-nivel").hidden = !enJuego;
@@ -232,7 +272,8 @@ const mapa = montarMapa({
 // Mientras la ventana está abierta el juego se detiene. Niveles: «¿Salir?» (13.6). Modo libre: «Pausa» con «Salir a elegir dificultad» (13.7).
 function alAbrirPausa() { pausado = true; dirs.length = 0; }
 function reanudar() { pausado = false; btnMenu.blur(); }
-const extraInfo = () => [{ icono: "ℹ️", texto: "Cómo se juega", clase: "b-cielo", alElegir: abrirInfo }];
+// ⚙️ Ajustes dentro de las pausas (13.6 y 13.7): el ☰ está a la vista, así que Ajustes va aquí. La pausa NO se suelta: al cerrar Ajustes vuelve a abrirse
+const extraAjustes = (pausa) => () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausa().abrir() }) }];
 const pausaLibre = crearMenuPausa({
   titulo: "Pausa",
   textoContinuar: "Seguir jugando",
@@ -240,7 +281,7 @@ const pausaLibre = crearMenuPausa({
   ayudaSalir: "La partida termina; se guarda tu récord.",
   puedeAbrir: () => estado === "jugando" && modo === "libre",
   alAbrir: alAbrirPausa, alContinuar: reanudar,
-  extras: extraInfo,
+  extras: extraAjustes(() => pausaLibre),
   alSalir: () => { salirDePartida(); mostrar("libre"); },
 });
 const pausaNivel = crearMenuPausa({
@@ -250,7 +291,7 @@ const pausaNivel = crearMenuPausa({
   ayudaSalir: "Se pierde lo avanzado en este nivel.",
   puedeAbrir: () => estado === "jugando" && modo === "niveles",
   alAbrir: alAbrirPausa, alContinuar: reanudar,
-  extras: extraInfo,
+  extras: extraAjustes(() => pausaNivel),
   alSalir: () => { salirDePartida(); abrirMapa(); },
 });
 $("barra-juego").addEventListener("click", () => (modo === "libre" ? pausaLibre : pausaNivel).abrir());
@@ -302,7 +343,9 @@ function abrirInfo() {
   for (const s of [
     "Muévete con las flechas o WASD (en el celular, con la cruz) y pon una bomba con el espacio o el botón 💣.",
     "La bomba explota a los 2 segundos en cruz y rompe los bloques. ¡Aléjate!",
-    "Algunos bloques esconden mejoras: 💣 (hasta 5 bombas a la vez), 🔥 (la llama llega hasta 5 casillas) y ⚡ (más velocidad).",
+    "Algunos bloques esconden mejoras: 💣 (hasta " + MAX_BOMBAS + " bombas a la vez), 🔥 (la llama llega hasta " + MAX_ALCANCE + " casillas) y ⚡ (más velocidad, " + NIVELES_VELOCIDAD + " niveles).",
+    "❤️ da una vida extra (hasta " + MAX_VIDAS + ") y 🛡️ te protege de UN golpe de llama o de monstruo: se rompe y te da 1 segundo para escapar. Son poco comunes.",
+    "La llama atraviesa las cajas: con alcance 2 rompe hasta 2 cajas seguidas, con 3 hasta 3, y así. Solo los muros fijos la detienen. Con mucho alcance, ¡cuidado con quedarte en su línea!",
     "Bajo un bloque se esconde la puerta 🚪: rómpelo, elimina a todos los monstruos y entra para pasar de ronda.",
     "Hay 5 tipos de monstruos: 🎈 globo, 🐛 gusano, 👻 fantasma, 🤖 robot (huye de las bombas) y 😈 demonio (te busca y pone sus propias bombas).",
   ]) t.appendChild(el("p", "", s));
@@ -312,7 +355,7 @@ function abrirInfo() {
   try { ok.focus({ preventScroll: true }); } catch (e) {}
 }
 
-// ----- ⚙️ Ajustes (solo desde la pantalla de inicio): madera clara/oscura, copia de seguridad y, mientras duren las pruebas, borrar el historial -----
+// ----- ⚙️ Ajustes (con el ⚙️ de la esquina en la vista principal del mapa, o desde la pausa): instalar solo este juego, madera clara/oscura, copia de seguridad y, mientras duren las pruebas, borrar el historial -----
 // Borra en este dispositivo el progreso y el Modo libre elegido, quita de la cola los puntos pendientes de este juego y, con sesión, deja vacío el progreso de la cuenta
 // (si no, la sincronización lo volvería a traer). NO toca los puntos que el perfil del portal ya recibió. Devuelve true (también en la cuenta), false (no se pudo en la cuenta) o null (sin sesión).
 async function borrarHistorial() {
@@ -331,16 +374,19 @@ async function borrarHistorial() {
   } catch (e) { console.warn("borrar historial (nube):", e.code || e.message); return false; }
 }
 let ajustesAbierto = false;
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) {   // alCerrar: se llama al cerrar (así la pausa vuelve a abrirse)
   if (ajustesAbierto) return;
   ajustesAbierto = true;
   let ocupado = false;
-  const v = ventana("⚙️ Ajustes", "Ajustes", () => { ajustesAbierto = false; });
+  const v = ventana("⚙️ Ajustes", "Ajustes", () => { ajustesAbierto = false; notaInstalar = () => {}; if (alCerrar) alCerrar(); });
   v.bloquear(() => ocupado);
   const msg = el("p", "aj-nota"); msg.setAttribute("role", "status"); msg.hidden = true;
   const lista = el("div", "pausa-opciones");
   const decir = (t) => { msg.textContent = t; msg.hidden = !t; };
   v.panel.append(msg, lista);
+  notaInstalar = decir;
+  // 📲 Instalar solo este juego (si ya estás dentro de una app instalada no tiene sentido ofrecerlo)
+  if (!yaEnApp) botonVentana(lista, "📲", "Instalar solo este juego", "b-azulmarino", instalarJuego);
   // 🌙/☀️ Madera clara/oscura (el botón flotante está oculto con data-madera-boton="oculto")
   const bMadera = botonVentana(lista, "🌙", "Madera oscura", "b-oro", () => {});
   bMadera.hidden = true;
@@ -373,13 +419,9 @@ function abrirAjustes() {
   botonVentana(lista, "", "Cerrar", "b-cielo", () => v.cerrar());   // sin icono (13.8)
 }
 
-// ---------- Pantalla de inicio (13.2) y Modo libre (13.7) ----------
-$("btn-inicio-libre").addEventListener("click", () => mostrar("libre"));
-// Primera vez (ningún nivel pasado): «Jugar» no abre el nivel 1 directo, abre el mapa de México (con ▶ Jugar en su centro). Después, sigue en el nivel que toca.
-$("btn-inicio-jugar").addEventListener("click", () => { if (prog.hecho === 0) abrirMapa(1); else iniciarNivel(Math.min(TOTAL, prog.hecho + 1)); });
-$("btn-inicio-mapa").addEventListener("click", () => abrirMapa());
-$("btn-inicio-ajustes").addEventListener("click", abrirAjustes);
-
+// ---------- Modo libre (13.7): pantalla propia, abierta desde el botón «♾️ Modo libre» de arriba del mapa ----------
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());   // ⚙️ de la esquina (solo se ve en la vista principal del mapa)
+addEventListener("keydown", (e) => { if (e.key === "Escape" && estado === "libre") { e.preventDefault(); abrirMapa(); } });   // Esc en el Modo libre = volver al mapa
 // Modo libre: pantalla propia, sin niveles. Grupo «Dificultad» (5 botones solo con emoji; el elegido b-oro on, los demás b-cielo), la nota, el récord de la dificultad y ▶ Jugar.
 function pintarLibre() {
   const df = $("dif-fila");
@@ -431,7 +473,7 @@ for (const b of document.querySelectorAll("#cruz button")) {
 $("bomba").addEventListener("pointerdown", (e) => { e.preventDefault(); ac(); quiereBomba = true; });
 
 // ---------- Dibujo ----------
-const MEJORAS = { bomba: "💣", fuego: "🔥", vel: "⚡" };
+const MEJORAS = { bomba: "💣", fuego: "🔥", vel: "⚡", escudo: "🛡️", vida: "❤️" };
 const cam = { x: 0, y: 0 };   // esquina superior izquierda de lo que se ve, en casillas
 function rect(c, f, color, m = 0) { ctx.fillStyle = color; ctx.fillRect(c * TAM + m, f * TAM + m, TAM - 2 * m, TAM - 2 * m); }
 function emoji(txt, x, y, tam) { ctx.font = tam + "px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, x, y + 1); }
@@ -487,12 +529,19 @@ function dibujar() {
   for (const e of E.enemigos) { const p = centro(e); emoji(BOTS[e.nivel].emoji, p.x, p.y, 28); }
   const p = centro(E.jugador);
   if (E.inv % 12 < 8) emoji("🧑‍🚀", p.x, p.y, 28);   // parpadea mientras es invulnerable
+  if (E.escudo) {                                  // 🛡️ puesto: aro azul que late alrededor del jugador
+    const l = 19 + Math.sin(E.tic / 8) * 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, l, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(120,200,255,.22)"; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(150,220,255,.95)"; ctx.stroke();
+  }
   ctx.restore();
   // mejoras y monstruos que quedan (esquina de arriba a la izquierda del tablero)
-  ctx.fillStyle = "rgba(30,10,60,.75)"; ctx.fillRect(0, 0, 238, 26);
-  ctx.fillStyle = "#fff"; ctx.font = "700 14px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  const vel = Math.round(((PASO_JUGADOR - E.jugador.paso) / (PASO_JUGADOR - 7)) * 100);
-  ctx.fillText("💣 " + E.maxBombas + "/" + MAX_BOMBAS + "  🔥 " + E.alcance + "/" + MAX_ALCANCE + "  ⚡ " + vel + "%  👾 " + E.enemigos.length, 8, 14);
+  ctx.font = "700 14px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const vel = PASO_JUGADOR - E.jugador.paso + 1;   // nivel de velocidad, de 1 a NIVELES_VELOCIDAD
+  const texto = "💣 " + E.maxBombas + "/" + MAX_BOMBAS + "  🔥 " + E.alcance + "/" + MAX_ALCANCE + "  ⚡ " + vel + "/" + NIVELES_VELOCIDAD + (E.escudo ? "  🛡️" : "") + "  👾 " + E.enemigos.length;
+  ctx.fillStyle = "rgba(30,10,60,.75)"; ctx.fillRect(0, 0, Math.ceil(ctx.measureText(texto).width) + 16, 26);
+  ctx.fillStyle = "#fff"; ctx.fillText(texto, 8, 14);
   if (destello > 0) { ctx.fillStyle = "rgba(255,255,255," + destello / 40 + ")"; ctx.fillRect(0, 0, ANCHO, ALTO); }
 }
 
@@ -506,7 +555,8 @@ function cuadro1() {
   for (const ev of eventos) {
     cambio = true;
     if (ev.tipo === "explota") destello = Math.max(destello, 6);
-    if (["poner", "explota", "bloque", "enemigo", "item", "muerte", "puerta"].includes(ev.tipo)) sonido(ev.tipo);
+    if (ev.tipo === "item" && ev.item === "vida") sonido("vida");
+    else if (["poner", "explota", "bloque", "enemigo", "item", "muerte", "puerta", "escudo"].includes(ev.tipo)) sonido(ev.tipo);
     if (ev.tipo === "gano") { sonido("gano"); rondaLimpia(); }
     if (ev.tipo === "perdio") { sonido("perdio"); marcadores(); perder(); return; }
   }
@@ -531,5 +581,5 @@ function cuadro(ahora) {
   dibujar();
 }
 
-mostrar("inicio");
+abrirMapa();   // lo primero que se ve: el país donde va el jugador (México si es nuevo), con «▶ Jugar» o «▶ Continuar» en el centro
 requestAnimationFrame(cuadro);

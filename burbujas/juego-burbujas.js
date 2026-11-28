@@ -2,8 +2,9 @@
 // Juego «Burbujas» (estilo Bubble Shooter). Las REGLAS (rejilla, tiros, especiales, niveles del mapa y dificultades del Modo libre) viven en
 // logica-burbujas.js, que también usa el bot de backtracking (bot-burbujas.mjs). Aquí están la pantalla, el sonido, el menú y el progreso.
 //
-// INICIO CON MAPA (ESTANDARES-juegos.md, sección 13; referencia: 5deslizante): al abrir se ve UNA sola vez la pantalla de inicio
-// (♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes); de ahí en adelante el menú principal ES el mapa (compartido/mapa-niveles.js, un país a la vez).
+// INICIO CON MAPA, SIN PANTALLA DE INICIO (ESTANDARES-juegos.md, sección 13; referencia: buscaminas/juego-buscaminas.js): al abrir se ve directo el MAPA del país
+// del jugador (México si es nuevo), que es el único menú principal (compartido/mapa-niveles.js, un país a la vez): «▶ Jugar / ▶ Continuar» en el centro y arriba
+// 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info. ⚙️ Ajustes está en la esquina de arriba a la izquierda (ocupa el lugar del ☰ en la vista principal) y dentro de las pausas.
 // Niveles: mapa solo de países (sección A-bis), 195 países × 20 = 3 900 niveles, con el reparto de dificultad estándar (sección 8).
 // Burbujas no tiene monedas ni estrellas (todavía): no lleva chip de monedas ni celebración de estrellas.
 // Puntos del portal (sección 12): exactamente 1 por nivel pasado por primera vez (encolarNivel). El Modo libre no da puntos al perfil.
@@ -125,9 +126,9 @@ const textoSonido = () => (silencio ? "Sonido: silenciado" : "Sonido: activado")
 const iconoSonido = () => (silencio ? "🔇" : "🔊");
 
 // ---------- Estado ----------
-// estado: "inicio" (pantalla de inicio, solo al abrir) | "libre" (opciones del Modo libre) | "mapa" | "jugando" | "gano" (nivel terminado) | "fin" (perdiste)
+// estado: "mapa" (lo primero que se ve) | "libre" (opciones del Modo libre) | "jugando" | "gano" (nivel terminado) | "fin" (perdiste)
 // T = el tablero (ver logica-burbujas.js). Los colores son números (0..5); los especiales son texto: "bomba", "arcoiris", "rayo".
-let T = null, estado = "inicio", modo = "niveles", dif = "normal", ronda = 1, nivel = 1, puntos = 0;
+let T = null, estado = "mapa", modo = "niveles", dif = "normal", ronda = 1, nivel = 1, puntos = 0;
 let disparo = null, apuntando = false, angulo = Math.PI / 2;
 let pausado = false, infoAbierta = false, mapaEnPrincipal = true;
 let caen = [], chispas = [], deslizar = 0, aviso = 0, avisoTexto = "", tic = 0;
@@ -198,11 +199,11 @@ function darPuntoNivel() {
   import("../compartido/progreso.js").then((m) => m.vaciarPuntos()).catch(() => {});
 }
 
-// ---------- Sesión (chip arriba a la derecha; el inicio de sesión se hace en el portal) ----------
+// ---------- Sesión (chip arriba a la derecha, clase chip-sesion; el inicio de sesión se hace en el portal) ----------
 // compartido/jugador.js se carga con import() dinámico: sin internet el juego funciona igual.
 function pintarSesion(u) {
   const chip = $("sesion");
-  chip.replaceChildren(el("span", "ses-txt", u ? String(u.displayName || "Mi cuenta") : "Sin sesión"));
+  chip.textContent = u ? String(u.displayName || "Mi cuenta") : "Sin sesión";   // un nombre largo se recorta con «…» por la clase chip-sesion
   chip.title = u ? "Sesión de " + (u.displayName || "tu cuenta") : "Inicia sesión desde el portal para guardar tus puntos";
 }
 pintarSesion(null);
@@ -222,9 +223,12 @@ function pintarNombre() {
   const d = DIFICULTADES_LIBRE.find((x) => x.id === dif);
   $("nombre-nivel").textContent = modo === "libre" ? "♾️ Modo libre " + (d ? d.emoji : "") : nombreNivel(nivel);
 }
-// ☰ (13.3): oculto en el inicio y en la vista principal del mapa · «Atrás» en el resto del mapa · «Pausa» en una partida del Modo libre · «Volver al menú principal» en lo demás
+// ☰ (13.3): oculto en la vista principal del mapa (ahí se ve ⚙️ en su lugar; nunca los dos a la vez) · «Atrás» en el resto del mapa ·
+// «Pausa» en una partida del Modo libre · «Volver al menú principal» en lo demás
 function pintarBotonMenu() {
-  btnMenu.hidden = estado === "inicio" || (estado === "mapa" && mapaEnPrincipal);
+  const sinMenu = estado === "mapa" && mapaEnPrincipal;
+  btnMenu.hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
   const t = estado === "mapa" ? "Atrás" : estado === "jugando" && modo === "libre" ? "Pausa" : "Volver al menú principal";
   btnMenu.title = t; btnMenu.setAttribute("aria-label", t);
 }
@@ -239,7 +243,6 @@ function colocarSobre(v) {
 addEventListener("resize", () => { if (estado === "gano") colocarSobre($("victoria")); if (estado === "fin") colocarSobre($("fin")); });
 function pintarUI() {
   document.body.classList.toggle("en-menu", !dentro());   // fuera de una partida el lienzo se oculta
-  $("pantalla-inicio").hidden = estado !== "inicio";
   $("pantalla-libre").hidden = estado !== "libre";
   $("barra-nivel").hidden = !dentro();
   $("cuadros").hidden = !dentro();
@@ -268,7 +271,7 @@ const mapa = montarMapa({
   alCambiarVista: (esPrincipal) => { mapaEnPrincipal = !!esPrincipal; pintarBotonMenu(); },
   leyenda: "Limpia todas las burbujas de color. Las piedras no cuentan.",
 });
-// «inicio» siempre significa abrir el mapa; la pantalla de inicio solo aparece al abrir el juego
+// El mapa es lo primero que se ve y el único menú principal: «inicio», «menú principal», «Salir al mapa» y «Mapa» abren esto
 function abrirMapa(n, alcanzado) {
   soltarPartida();
   estado = "mapa";
@@ -321,11 +324,11 @@ $("info").addEventListener("click", (e) => { if (e.target === $("info")) cerrarI
 addEventListener("keydown", (e) => { if (e.key === "Escape" && infoAbierta) { e.preventDefault(); e.stopPropagation(); cerrarInfo(); } }, true);
 
 // ---------- Pausa (menú estándar: compartido/menu-pausa.js) ----------
-// Niveles (13.6): «¿Salir?» con Seguir jugando / Salir al mapa · Modo libre (13.7): «Pausa» con Seguir jugando / Salir a elegir tablero.
-// Se agregan ℹ️ Cómo se juega y el sonido (Burbujas no tiene botón de sonido flotante).
+// Niveles (13.6): «¿Salir?» con Seguir jugando / ⚙️ Ajustes / Salir al mapa · Modo libre (13.7): «Pausa» con Seguir jugando / ⚙️ Ajustes / Salir a elegir tablero.
+// Se agregan ℹ️ Cómo se juega y ⚙️ Ajustes (el ☰ está a la vista: Ajustes va aquí dentro; al cerrarlos vuelve la pausa).
 const extrasPausa = (de) => [
   { icono: "ℹ️", texto: "Cómo se juega", clase: "b-cielo", alElegir: abrirInfo },
-  { icono: iconoSonido(), texto: textoSonido(), clase: "b-cielo", alElegir: () => { alternarSonido(); de().abrir(); } },   // la pausa se cierra al elegir: se vuelve a abrir con el rótulo nuevo
+  { icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => de().abrir() }) },
 ];
 const alAbrirPausa = () => { if (estado === "jugando") { pausado = true; apuntando = false; } };
 const alContinuarPausa = () => { pausado = false; btnMenu.blur(); };   // sin foco en ☰, la barra espaciadora no lo vuelve a abrir
@@ -360,11 +363,8 @@ $("btn-mapa-juego").addEventListener("click", () => {
   else if (estado === "gano" || estado === "fin") abrirMapa(nivel, estado === "gano");
 });
 
-// ---------- Pantalla de inicio (solo al abrir) ----------
-$("btn-inicio-jugar").addEventListener("click", () => { if (prog.hecho === 0) abrirMapa(1); else iniciarNivel(Math.min(TOTAL, prog.hecho + 1)); });
-$("btn-inicio-libre").addEventListener("click", () => abrirLibre());
-$("btn-inicio-mapa").addEventListener("click", () => abrirMapa());
-$("btn-inicio-ajustes").addEventListener("click", () => abrirAjustes());
+// ---------- ⚙️ de la esquina (solo se ve en la vista principal del mapa) ----------
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());
 
 // ---------- Modo libre (7.2 y 13.7): elige la dificultad (5 botones solo con emoji) y juega ----------
 const CLAVE_LIBRE = "burbujas_libre_v1";
@@ -399,7 +399,7 @@ function abrirLibre() {
 }
 $("btn-libre-jugar").addEventListener("click", () => iniciarLibre(libreDif));
 
-// ---------- ⚙️ Ajustes (13.8): borrar historial (solo pruebas), madera clara/oscura, sonido y copia de seguridad ----------
+// ---------- ⚙️ Ajustes (13.8): borrar historial (solo pruebas), madera clara/oscura, sonido y copia de seguridad. Se abren con el ⚙️ de la esquina o desde la pausa ----------
 // Borra el progreso de ESTE juego en el dispositivo y, con sesión, lo deja vacío en la cuenta (si no, la sincronización lo volvería a traer).
 // NO toca los puntos que el perfil del portal ya recibió. Devuelve true (también en la cuenta), false (no se pudo en la cuenta) o null (sin sesión).
 async function borrarHistorial() {
@@ -419,7 +419,7 @@ async function borrarHistorial() {
 }
 
 let ajustesAbierto = false;
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) {
   if (ajustesAbierto) return;
   ajustesAbierto = true;
   const foco = document.activeElement;
@@ -434,6 +434,7 @@ function abrirAjustes() {
   function cerrar() {
     fondo.remove(); removeEventListener("keydown", tecla, true); ajustesAbierto = false;
     try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+    if (alCerrar) alCerrar();   // abierto desde una pausa: vuelve la ventana de pausa
   }
   addEventListener("keydown", tecla, true);
   fondo.addEventListener("click", (e) => { if (e.target === fondo && !ocupado) cerrar(); });
@@ -734,7 +735,7 @@ function cuadro(ahora) {
   dibujar();
 }
 
-// ---------- Arranque: la pantalla de inicio se ve una sola vez ----------
+// ---------- Arranque: directo al mapa del país del jugador (sin pantalla de inicio) ----------
 elRecord.textContent = prog.record;
-pintarUI();
+abrirMapa();
 requestAnimationFrame(cuadro);

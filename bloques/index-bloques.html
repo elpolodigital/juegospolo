@@ -5,36 +5,24 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <title>Bloques de madera</title>
-  <meta name="theme-color" content="#b0713c" />
+  <meta name="theme-color" content="#d9a866" />
+  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script> <!-- evita el parpadeo de la madera clara en modo oscuro -->
   <link rel="stylesheet" href="../compartido/estilos.css" />
   <link rel="stylesheet" href="../compartido/inmersivo.css" />
   <style>
-    html.inmersivo { --fondo-juego: #8a5429; }
+    /* El fondo (madera clara u oscura) lo pone compartido/fondo-madera.js: aquí NO se pinta fondo en html, body ni canvas */
     /* Juego vertical: marco 2:3 (el modo inmersivo trae 4:3 por defecto) */
     .inmersivo .marco { aspect-ratio: 2 / 3; width: min(100vw, calc(100vh * 2 / 3)); width: min(100vw, calc(100dvh * 2 / 3)); }
-    .inmersivo .lienzo { background: #b9743a; cursor: grab; }
-    /* Cartel de fin de partida / reinicio (dentro del marco) */
-    #velo { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(40, 22, 10, .72); }
-    #velo[hidden] { display: none; }
-    .caja { width: 100%; max-width: 340px; padding: 18px 16px; text-align: center; color: #fff4d6; background: #5b3a1e; border: 3px solid #2e1b0c; border-radius: 18px; box-shadow: 0 5px 0 #2e1b0c; }
-    .caja h2 { margin: 0 0 6px; font-size: 1.4rem; }
-    .caja p { margin: 6px 0; font-size: .95rem; line-height: 1.35; }
-    .caja .grande-num { margin: 4px 0; font-size: 2.2rem; font-weight: 800; color: #ffd86b; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
-    .caja .fila { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-    .caja { max-height: 100%; overflow-y: auto; }
-    .caja .nota { margin: 4px 0 0; font-size: .75rem; opacity: .75; }
-    .caja .estrellas { margin: 2px 0; font-size: 2.4rem; letter-spacing: 6px; color: #ffd86b; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
-    .caja .pg { min-width: 44px; font-weight: 800; }
-    /* Menú: 3 dificultades (icono, nombre y récord) y lista de niveles fijos (5 por fila) */
-    .caja .difs { display: flex; justify-content: center; gap: 8px; margin: 6px 0; }
-    .b3d.dif { --t: 78px; width: 92px; flex-direction: column; gap: 2px; margin-bottom: 5px; padding: 4px 0; font-size: 14px; }
-    .b3d.dif .b-ico { font-size: 26px; }
-    .b3d.dif b { position: relative; font-size: 14px; }
-    .b3d.dif small { position: relative; font-size: 11px; font-weight: 700; }
-    .caja .nivs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8px 0 4px; }
-    .b3d.nvl { --t: 52px; width: 100%; height: 54px; flex-direction: column; gap: 0; margin: 0 0 5px; font-size: 18px; font-weight: 800; }
-    .b3d.nvl .b-ico { font-size: 18px; }
-    .b3d.nvl small { position: relative; font-size: 9px; line-height: 9px; min-height: 9px; letter-spacing: 0; }
+    .inmersivo .lienzo { background: transparent; cursor: grab; }
+
+    /* Textos dentro de la ventana de fin de nivel «sobre el tablero» (la ventana en sí es .sobre-tablero de compartido/inmersivo.css) */
+    .sobre-texto p { margin: 4px 0; font-size: .95rem; line-height: 1.35; color: #f1f2f4; }
+    .sobre-texto .grande-num { margin: 2px 0; font-size: 2.2rem; font-weight: 800; color: #ffd86b; text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
+    .sobre-texto .estrellas { margin: 2px 0; font-size: 2.2rem; letter-spacing: 6px; color: #ffd86b; text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
+    /* Cartel del reto (ventana .pausa-*) */
+    .pausa-panel .cuerpo { margin: 0 0 12px; text-align: left; font-size: .95rem; line-height: 1.4; }
+    .pausa-panel .cuerpo p { margin: 6px 0; }
+    .pausa-panel .reto { margin: 0 0 8px; text-align: center; font-size: 1.05rem; }
 
     /* ----- Pantalla de inicio «Polo Blocks» (se ve 1.5 s al abrir el juego) ----- */
     #portada {
@@ -88,7 +76,7 @@
     @media (prefers-reduced-motion: reduce) { #portada .letrero, #portada .cubo { animation: none; } #portada { transition: none; } }
   </style>
 </head>
-<body class="inmersivo">
+<body class="inmersivo" data-madera-boton="oculto"> <!-- oculto: sin el 🌙/☀️ flotante; el cambio de madera está en ⚙️ Ajustes -->
   <!-- Pantalla de inicio: se quita sola a los 1.5 s (ver el script de abajo) -->
   <div id="portada" role="img" aria-label="Polo Blocks">
     <div class="letrero"><span class="polo" data-t="POLO"><i>POLO</i></span></div>
@@ -105,20 +93,53 @@
     })();
   </script>
 
-  <div class="escena">
+
+  <!-- Navegación (sección 13.3): 🎮 siempre; ☰ fuera de la vista principal del mapa (el JS lo rotula según la pantalla); ⚙️ Ajustes SOLO cuando el ☰ está oculto (vista principal del mapa): ocupa su lugar. Nunca se ven los dos a la vez. -->
+  <nav class="nav-juego cuadrada" aria-label="Navegación">
+    <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
+    <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+    <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes" hidden><span class="b-ico">⚙️</span></button>
+  </nav>
+  <div class="hud hud-der columna"><span class="chip chip-sesion" id="sesion"></span><span class="chip chip-monedas" id="monedas" title="Monedas: de 15 a 45 por cada nivel que pasas por primera vez"></span></div>
+
+  <!-- Dentro de un nivel (13.6): 🗺️ + botón verde con el nombre del nivel; debajo, los tres cuadros azules -->
+  <div class="barra-nivel" id="barra-nivel" hidden>
+    <button class="b3d b-azul btn-mapa" id="btn-mapa-juego" type="button" title="Mapa" aria-label="Mapa"><span class="b-ico">🗺️</span></button>
+    <button class="b3d txt b-verde nombre" id="barra-juego" type="button" title="Salir" aria-label="Salir"><span id="nombre-nivel"></span></button>
+  </div>
+  <div class="cuadros-datos" id="cuadros" hidden>
+    <div>Puntos<b id="d-pts">0</b></div>
+    <div>Ronda<b id="d-ronda">1</b></div>
+    <div><span id="d-rot3">Récord</span><b id="d-3">–</b></div>
+  </div>
+
+  <!-- El tablero (canvas transparente: se ve la madera de fondo) -->
+  <div class="escena" id="escena" hidden>
     <div class="marco">
       <canvas id="lienzo" class="lienzo" width="480" height="720" aria-label="Bloques de madera: arrastra cada pieza al tablero de 8 por 8"></canvas>
-      <div id="velo" hidden></div>
     </div>
   </div>
-  <div class="hud hud-izq">
-    <a class="b3d chico b-gris" href="../index.html" aria-label="Volver al portal"><span class="b-ico">←</span></a>
-  </div>
-  <div class="hud hud-der">
-    <button class="b3d chico b-azul" id="bMenu" type="button" aria-label="Menú: dificultades y niveles" title="Menú"><span class="b-ico">🗺️</span></button>
-    <button class="b3d chico b-oro" id="bNueva" type="button" aria-label="Empezar una partida nueva" title="Partida nueva"><span class="b-ico">↻</span></button>
-  </div>
+  <!-- Fin de nivel / de partida «sobre el tablero» (sección 6): la llena y la coloca juego-bloques.js -->
+  <div class="sobre-tablero" id="sobre" hidden></div>
+
+  <!-- SIN pantalla de inicio (13.2, desde el 27 nov 2026): al abrir se ve directo el mapa del país del jugador (México si es nuevo), con «▶ Jugar»/«▶ Continuar» en el centro y 🌍 Mapa, 🗂️ Niveles, ♾️ Modo libre e ℹ️ Info arriba (los pone compartido/mapa-niveles.js) -->
+
+  <!-- Modo libre (7.2 y 13.7): primero «Dificultad» (5 emojis); este juego no tiene medidas de tablero, solo la dificultad -->
+  <section class="pant-menu" id="pantalla-libre" hidden>
+    <h2>♾️ Modo libre</h2>
+    <p class="modo-grupo">Dificultad</p>
+    <div class="modo-fila dif-fila" id="dif-fila" role="group" aria-label="Dificultad"></div>
+    <p class="dif-nombre" id="dif-nombre"></p>
+    <p class="libre-nota" id="libre-nota"></p>
+    <p class="libre-record" id="libre-record"></p>
+    <div class="libre-jugar">
+      <button class="b3d txt grande b-verde" id="btn-libre-jugar" type="button"><span class="b-ico">▶</span> Jugar</button>
+      <button class="b3d txt grande b-azul" id="btn-libre-continuar" type="button" hidden><span class="b-ico">⏩</span><span id="txt-continuar">Continuar</span></button>
+    </div>
+  </section>
+
   <script type="module" src="juego-bloques.js"></script>
   <script type="module" src="../compartido/pantalla-completa.js"></script>
+  <script type="module" src="../compartido/fondo-madera.js"></script>
 </body>
 </html>

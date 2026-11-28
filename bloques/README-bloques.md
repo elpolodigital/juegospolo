@@ -3,7 +3,7 @@
 
 Arrastra 3 piezas a un tablero de 8×8 y limpia filas y columnas completas. Cada ronda trae piezas que sí caben, pero con trampas: si pones una en otro hueco, a otra pieza ya no le queda sitio. Pierdes cuando ninguna de las piezas que te quedan cabe.
 
-**Inicio con mapa (estándar 13, 24 nov 2026).** Al abrir: la portada «Polo Blocks» (1.5 s) y la pantalla de inicio con ♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes (se ve una sola vez). El **mapa es el menú principal**: mapa solo de países, 195 × 20 = 3 900 lugares para niveles (`crearEtapas({ porEtapa: 20, soloPaises: true })`); hoy solo existen los 30 de `NIVELES_FIJOS`, el resto sale con 🚧. Madera clara/oscura de fondo (canvas transparente), 🎮 y ☰ cuadrados, chip de sesión arriba a la derecha. Dentro de un nivel: 🗺️ + botón verde «Nivel k · País» (abren «¿Salir?»), tres cuadros azules (Puntos · Ronda · Reto/Récord) y el fin de nivel «sobre el tablero». Ya no existe el botón ↻ (se repite con «Repetir nivel»).
+**Inicio con mapa (estándar 13, versión del 27 nov 2026; referencia: Buscaminas).** **No hay pantalla de inicio**: al abrir se ve directo el mapa del país del jugador (México si es nuevo) con «▶ Jugar» (o «▶ Continuar» tras pasar el primer nivel) en el centro, y arriba 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info (los pone `compartido/mapa-niveles.js`). El mapa es el único menú principal: mapa solo de países, 195 × 20 = 3 900 lugares (`crearEtapas({ porEtapa: 20, soloPaises: true })`); hoy existen los 30 niveles de `NIVELES_FIJOS` y el resto sale con 🚧. **⚙️ Ajustes** está en la esquina de arriba a la izquierda, en el lugar del ☰ (nunca se ven a la vez), y dentro de las pausas («¿Salir?» y la del Modo libre). Ajustes: cambio de madera clara/oscura (el 🌙/☀️ flotante está oculto con `data-madera-boton="oculto"`), 💾 Copia de seguridad y, solo para pruebas, 🗑️ Borrar historial (`MOSTRAR_BORRAR_HISTORIAL`, ahora `false` porque el juego ya está publicado). La portada «Polo Blocks» (1.5 s) se conserva antes del mapa; si se quiere quitar, borrar el bloque `#portada` y su `<script>` del HTML. Dentro de un nivel: 🗺️ + botón verde «Nivel k · País» (abren «¿Salir?»), tres cuadros azules (Puntos · Ronda · Reto/Récord) y el chip de monedas a la izquierda del 🗺️. Madera clara/oscura de fondo (canvas transparente), 🎮 y ☰ cuadrados, chip de sesión (`chip-sesion`) y monedas arriba a la derecha. Ya no existe el botón ↻ (se repite desde el mapa o con «Reintentar» si pierdes).
 
 ## Las dos zonas
 
@@ -22,7 +22,7 @@ Partida sin fin; termina cuando ninguna pieza cabe. Cada dificultad tiene su pro
 
 Medido con `node bot-bloques.mjs dificultades 100 150` (rondas que aguanta): el **bot medio** (no mira adelante) llega a una mediana de 10 en Fácil, 7 en Normal y 3 en Difícil. El **bot bueno** casi nunca pierde (Fácil: nunca en 100 partidas hasta la ronda 150; Normal y Difícil a veces antes), así que sirve poco para medir; la prueba de verdad es jugarlo a mano.
 
-### 🗺️ Niveles fijos (30 publicados; meta: 2000)
+### 🗺️ Niveles fijos (30 a mano + los que genere `generar-niveles-bloques.mjs`; meta: 3 900 = 195 países × 20)
 Cada nivel tiene un **reto** (`RETOS` en `niveles-bloques.js`). Al empezar sale un cartel con las instrucciones. El tablero inicial y las piezas de cada ronda salen siempre igual para todos (semilla por nivel, ronda y variante `sem`), y cada ronda sigue teniendo solución. Se abren de uno en uno. Con `?todos` en la dirección se abren todos para probar.
 
 **Retos que existen hoy**
@@ -54,21 +54,25 @@ El tablero guarda las capas (0 a 3) en dos planos de bits (`logica-bloques.js`: 
 
 - Los niveles 21 a 30 (9 nov 2026) siguen el mismo patrón de 11 a 20 (puntos y candados simples, sin dobles ni triples). Se eligieron con `buscar` (30 a 40 variantes por nivel) y se les puso `par` con `niveles`; `validar` da todo bien. Los porcentajes de aficionado cambian un poco entre corridas (son simulaciones al azar); el 29 y el 30 son los más duros de la tanda (conviene probarlos a mano).
 - **Estrellas** según las rondas: 3 ★ si llegas al `par` del nivel, 2 ★ hasta un 50 % más, 1 ★ si lo pasas. El par es lo que tarda el bot bueno ×1.5 + 1.
+- **Monedas:** de 15 a 45 por nivel, solo la primera vez (`monedasDe` en `niveles-bloques.js`: `15 + (par − 5) × 2 + nº de candados`, entre 15 y 45; nivel 1 → 17, nivel 30 → 41). No se guardan: el total = la suma de los niveles pasados (así se sincroniza solo). Chip dorado arriba a la derecha y, dentro de un nivel, a la izquierda del 🗺️. Todavía no se gastan en nada.
+- **Al pasar un nivel** ya no hay ventana de victoria: celebración de estrellas (`compartido/celebracion-estrellas.js`, el módulo compartido del repo: `crearCelebracion({ mapa, chipMonedas, totalMonedas, pintarMonedas })` y `celebrar({ estrellas, monedas, abrirMapa })`) → el mapa con «Continuar». Se pierde el texto «lo lograste en N rondas (par X)»; las estrellas lo resumen. Si pierdes, sí sale la ventana «Sin espacio» sobre el tablero con «Reintentar».
 - **Puntos de perfil:** 1 la primera vez que pasas cada nivel (`encolarNivel`, estándar 12; antes eran 5). Los puntos del juego dentro de un nivel no cuentan para el perfil.
 - Una persona tarda más rondas que el bot bueno (cuenta con 1.3 a 1.5 veces).
 
-**Plan de dificultad (por implementar)**
+**Plan de dificultad (constantes en `PLAN` de `generar-niveles-bloques.mjs`; `node generar-niveles-bloques.mjs plan` lo muestra por tramos)**
 
 | Niveles | Qué aparece |
 |---|---|
-| 1 a 10 | Solo puntos, sin candados (tutorial) |
-| 11 a 100 | Candados simples |
-| 101 a 200 | Aparecen los dobles |
-| 201 a 300 | Aparecen los triples (menos seguido) |
-| 301 a 600 | Dificultad baja |
-| 601 a 800 · 801 a 1000 · 1001 a 1500 · 1501 a 2000 | Sube un escalón en cada tramo |
+| 1 a 10 | Solo puntos, sin candados (tutorial; a mano) |
+| 11 a 30 | Puntos y candados simples (a mano) |
+| 31 a 100 | Puntos y candados simples, generados |
+| 101 a 300 | Aparecen los candados dobles (probabilidad sube hasta 45 %) |
+| 301 en adelante | Aparecen los triples (hasta 25 %); hasta 8 candados por nivel |
+| 1 a 3 900 | Dificultad de rondas 0.08 → 0.63, tablero cada vez menos despejado (`limpia` 38 → 12), 10 → 20 cubos, metas de puntos de ~250 a ~545 |
 
-Regla de oro: **ningún nivel debe depender de una solución muy específica.** Por eso cada nivel se elige con el bot (ver abajo) y se exige que un jugador aficionado simulado lo pase con frecuencia. Medido en los niveles 16 a 20 antes de pasar a candados simples, un aficionado pasaba solo el 3 al 11 % de los niveles con doble o triple candado; al llegar al 101 y al 201 hay que calibrar esos niveles con más holgura (menos cubos, `limpia` alto, candados en filas llenas) y comprobar que el aficionado los pase con un porcentaje razonable.
+Cada nivel es «fácil», «normal» o «difícil» (sección 8): fáciles 50 % → 25 %, normales 40 %, difíciles 10 % → 35 % por tramo de 100. Si existe `compartido/dificultad-niveles.js` el generador usa ESE; si no, una fórmula local equivalente (los niveles definitivos deben generarse donde sí exista).
+
+**Cómo se generan (sección 10, paso 4).** `node generar-niveles-bloques.mjs generar 31 200` busca con el bot, por cada nivel, una variante `sem` en la que el bot bueno gane entre `lo` y `hi` rondas y el aficionado simulado gane al menos el 20 %; si ninguna sirve, relaja la fila (hasta 4 veces) y, si aun así no, la marca «débil». Es reanudable (`niveles-bloques-cache.json`) y escribe `niveles-bloques-datos.js` (filas `[reto, meta|capas, cubos, dif×100, limpia, sesgo, sem, par]`). `node generar-niveles-bloques.mjs resumen` lista los débiles. Muestra medida: niveles 31 a 44 en 32 s (~2 s por nivel en tramos fáciles; los difíciles tardarán más). Se pueden usar varias terminales con `--cache` distinto. Luego, `node bot-bloques.mjs validar 31 200` (ahora acepta rango).
 
 ## Guardado
 
@@ -86,6 +90,9 @@ Todas las claves terminan en `_v1` (entran en la copia de `almacen.js`):
 | `juego-bloques.js` | Pantallas (inicio, Modo libre, mapa, partida), controles, pausa, fin de nivel, Ajustes, guardado y sonido |
 | `logica-bloques.js` | Reglas del tablero con capas de candado (`capas`, `fijarCapas`, `colocar`, `puntosJugada`) y generador de rondas (`generarRonda`, con `limpia`; `tableroCon`; `rellenar` con `pCandado`, `piso`, `extra`) |
 | `niveles-bloques.js` | Dificultades, catálogo de retos (`RETOS`), tabla `NIVELES`, niveles fijos (`nivelFijo`, `estrellasDe`), partidas nuevas y `avanzarRonda` (reglas de cada ronda). No toca el DOM |
+| `niveles-bloques-datos.js` | GENERADO: niveles 31 en adelante (`EXTRA`). Hoy vacío |
+| `generar-niveles-bloques.mjs` | Herramienta de Node: el `PLAN`, `especificar(n)` y la búsqueda con el bot. No va en `sw.js` |
+| `../compartido/celebracion-estrellas.js` | Celebración de estrellas y monedas (módulo compartido del repo, trae sus estilos) |
 | `bot-bloques.mjs` | Herramienta de Node: `dificultades`, `niveles`, `validar`, `buscar`, `calibrar` y `curva` |
 
 ## Cómo agregar niveles fijos
@@ -100,7 +107,7 @@ Otras ayudas del bot: `calibrar [desde] [hasta] [%]` propone la meta de puntos q
 
 ## Pendiente / ideas
 
-- **Estándares todavía sin hacer** (antes de generar niveles, sección 10): monedas (chip dorado y cuánto da cada nivel), celebración de estrellas (13.5), probar en navegador y celular real (arrastre con las barras nuevas, vertical y horizontal), quitar `MOSTRAR_BORRAR_HISTORIAL` (ahora `true`) antes de publicar, y `README` del portal / `sw.js` (subir `VERSION`; confirmar que contornos, posiciones y banderas están en la lista).
+- **Estándares todavía sin hacer** (antes de generar niveles, sección 10): probar en navegador y celular real (arrastre con las barras nuevas, vertical y horizontal), quitar `MOSTRAR_BORRAR_HISTORIAL` (ahora `true`) antes de publicar, y `README` del portal / `sw.js` (subir `VERSION`; confirmar que contornos, posiciones y banderas están en la lista).
 - **Decisión abierta:** la meta del README era 2 000 niveles; el estándar del mapa son 3 900 (20 × 195).
 
 - Niveles 31 a 2000 siguiendo el plan de dificultad de arriba. Conviene repartirlos en tandas de archivos y generarlos con un script que use `buscar`.

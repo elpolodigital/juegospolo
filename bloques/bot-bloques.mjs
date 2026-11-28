@@ -116,7 +116,12 @@ function puntosFinales(S, elegir, tope = 60) {
   }
 }
 const mediana = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
-const [, , cmd = "", a1, a2] = process.argv;
+// Para que generar-niveles-bloques.mjs use al mismo bot sin repetir código
+export { jugar, elegirBueno, elegirAficionado, elegirNovato, elegirMedio };
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+const DIRECTO = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);   // false cuando otro archivo lo importa
+const [, , cmd = "", a1, a2] = DIRECTO ? process.argv : [];
 
 if (cmd === "dificultades") {
   const partidas = Number(a1) || 20, tope = Number(a2) || 120;
@@ -165,7 +170,7 @@ if (cmd === "dificultades") {
     console.log("Nivel " + n + " (meta " + nivelFijo(n).meta + ")\n  bueno: " + b.pts.join(" ") + (b.murio ? "  ✝ ronda " + b.murio : "") + "\n  medio: " + m.pts.join(" ") + (m.murio ? "  ✝ ronda " + m.murio : ""));
   }
 } else if (cmd === "niveles" || cmd === "validar") {
-  const desde = cmd === "niveles" ? Number(a1) || 1 : 1, hasta = cmd === "niveles" ? Number(a2) || NIVELES_FIJOS : NIVELES_FIJOS;
+  const desde = Number(a1) || 1, hasta = Number(a2) || NIVELES_FIJOS;   // niveles y validar aceptan un rango: validar 31 60
   let mal = 0;
   for (let n = desde; n <= hasta; n++) {
     const L = nivelFijo(n), bu = jugar(partidaNivel(n), elegirBueno);
@@ -179,4 +184,4 @@ if (cmd === "dificultades") {
     if (cmd === "validar" && (!bu.gana || (n <= 10 && (conCandado || L.reto !== "puntos")) || L.par < bu.ro)) { mal++; console.log("   ↳ REVISAR este nivel"); }
   }
   if (cmd === "validar") console.log(mal ? "REVISAR: " + mal + " nivel(es) con problema" : "Todo bien: el bot bueno gana todos, los 10 primeros son solo de puntos y ningún par queda por debajo de lo que tarda el bot");
-} else console.log("Uso: node bot-bloques.mjs dificultades [partidas] [rondas] | niveles [desde] [hasta] | buscar <nivel> [variantes] [minRondas] [maxRondas] | calibrar [desde] [hasta] [%] | curva [desde] [hasta] | validar");
+} else if (DIRECTO) console.log("Uso: node bot-bloques.mjs dificultades [partidas] [rondas] | niveles [desde] [hasta] | buscar <nivel> [variantes] [minRondas] [maxRondas] | calibrar [desde] [hasta] [%] | curva [desde] [hasta] | validar [desde] [hasta]");

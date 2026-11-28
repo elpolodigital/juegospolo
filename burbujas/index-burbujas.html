@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Ruta: burbujas/index-burbujas.html -->
-<!-- INICIO CON MAPA (ESTANDARES-juegos.md, sección 13; referencia: 5deslizante). Los estilos de navegación, inicio, barra del nivel, cuadros de datos,
-     Modo libre y ventanas viven en compartido/inmersivo.css; aquí solo va lo propio de Burbujas (el lienzo y su espacio). -->
+<!-- INICIO CON MAPA (ESTANDARES-juegos.md, sección 13; referencia: buscaminas/index-buscaminas.html). SIN pantalla de inicio: se abre directo el mapa del país del jugador
+     (México si es nuevo) con «▶ Jugar / ▶ Continuar» en el centro y arriba 🌍 Mapa, 🗂️ Niveles, ♾️ Modo libre e ℹ️ Info (los pone compartido/mapa-niveles.js).
+     Los estilos de navegación, chips, barra del nivel, cuadros de datos, Modo libre y ventanas viven en compartido/inmersivo.css; aquí solo va lo propio de Burbujas (el lienzo y su espacio). -->
 <html lang="es" class="inmersivo">
 <head>
   <meta charset="utf-8" />
@@ -26,21 +27,20 @@
     /* deja libres ⛶ (abajo-derecha) para que no tape las bolitas de «tiros para que baje el techo» */
     @media (max-aspect-ratio: 1/1) { #zona { padding-bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 48px); } }
 
-    /* Chip de sesión: el nombre se recorta con «…» */
-    .ses-txt { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
     /* ℹ️ Cómo se juega: ventana estándar .pausa-* con «Entendido» */
     #info .pausa-panel { width: min(100%, 400px); }
     #info p { margin: 0 0 14px; line-height: 1.4; font-size: .95rem; color: #e6e8ec; text-align: left; }
   </style>
 </head>
 <body class="inmersivo en-menu" data-pantalla-auto data-madera-boton="oculto"> <!-- oculto: sin el botón 🌙/☀️ flotante; el cambio de madera está en ⚙️ Ajustes -->
-  <!-- Navegación de esta variante (13.3): 🎮 y ☰ cuadrados, solo icono. El ☰ se oculta en el inicio y en la vista principal del mapa -->
+  <!-- Navegación (13.3): 🎮, ☰ y ⚙️ cuadrados, solo icono. ⚙️ Ajustes SOLO se ve cuando el ☰ está oculto (vista principal del mapa): ocupa su lugar; el JS los alterna -->
   <nav class="nav-juego cuadrada" aria-label="Navegación">
     <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
     <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+    <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes" hidden><span class="b-ico">⚙️</span></button>
   </nav>
-  <div class="hud hud-der columna"><span class="chip" id="sesion"></span></div>
+  <!-- Arriba a la derecha, en columna: la sesión (Burbujas no tiene monedas todavía) -->
+  <div class="hud hud-der columna"><span class="chip chip-sesion" id="sesion"></span></div>
 
   <!-- Dentro de un nivel (13.6): 🗺️ + botón verde con el nombre del nivel (al tocarlo pregunta «¿Salir?»), y debajo los tres cuadros azules -->
   <div class="barra-nivel" id="barra-nivel" hidden>
@@ -55,16 +55,6 @@
 
   <div id="zona">
     <canvas id="lienzo"></canvas>
-  </div>
-
-  <!-- Pantalla de inicio (13.2): se ve UNA sola vez, al abrir el juego; nada vuelve a ella («inicio» = abrir el mapa) -->
-  <div class="pant-menu" id="pantalla-inicio" hidden>
-    <div class="ini-menu">
-      <button class="b3d txt ini-libre b-morado" id="btn-inicio-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
-      <button class="b3d txt ini-jugar b-verde" id="btn-inicio-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
-      <button class="b3d txt ini-mapa b-azul" id="btn-inicio-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
-      <button class="b3d txt ini-ajustes b-cielo" id="btn-inicio-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
-    </div>
   </div>
 
   <!-- Modo libre (7.2 y 13.7): solo Dificultad (Burbujas no tiene tamaños de tablero) -->

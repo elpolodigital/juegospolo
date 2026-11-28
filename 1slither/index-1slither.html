@@ -9,7 +9,6 @@
   <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
   <!-- Instalar SOLO este juego: manifest e iconos propios (no los del portal) y service worker propio (sw-1slither.js, lo registra instalar-1slither.js) -->
   <link rel="manifest" href="manifest-1slither.webmanifest" />
-  <link rel="icon" type="image/webp" href="../imagenes/slither.webp" />   <!-- iconito de la pestaña del navegador: la misma imagen de la tarjeta del portal -->
   <link rel="apple-touch-icon" href="iconos-slither/icono-180-1slither.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -108,10 +107,10 @@
       <h2>ℹ️ Cómo se juega</h2>
       <div class="info-texto">
         <p>Guía tu serpiente, come las bolitas de colores para crecer y haz que otras serpientes choquen contra ti. Si tu cabeza toca el cuerpo de otra o la orilla del mapa, pierdes y te vuelves comida.</p>
-        <p>Las bolitas <b>doradas</b> son raras y valen 10 veces más. Acelerar ⚡ te hace más rápido, pero gasta largo.</p>
-        <p><b>Niveles:</b> llega a los puntos de la meta (tu Largo) sin que te choquen. El color del botón dice qué bots enfrentas (verde fáciles, azul normales, rojo difíciles), el número es la meta y la letra el tamaño del mapa (P, M o G).</p>
-        <p><b>⚡ Partida rápida:</b> una partida sin metas ni puntos con bots Fáciles, Normales o Difíciles; guarda tu mejor largo de cada dificultad.</p>
-        <p><b>♾️ Modo libre</b> (en ⚙️ Ajustes): sin metas ni puntos; eliges la dificultad de los bots y el tamaño del mapa y guardas tu récord de Largo.</p>
+        <p>Las bolitas <b>doradas</b> son raras y valen 10 veces más. Acelerar ⚡ te hace más rápido, pero gasta puntos.</p>
+        <p><b>Niveles:</b> llega a los puntos de la meta (tus puntos) sin que te choquen. El color del botón dice qué bots enfrentas (verde fáciles, azul normales, rojo difíciles), el número es la meta y la letra el tamaño del mapa (P, M o G).</p>
+        <p><b>⚡ Partida rápida:</b> una partida sin metas ni puntos del portal con bots Fáciles, Normales o Difíciles; guarda tu mejor puntaje de cada dificultad.</p>
+        <p><b>♾️ Modo libre</b> (en ⚙️ Ajustes): sin metas ni puntos del portal; eliges la dificultad de los bots y el tamaño del mapa y guardas tu récord de puntos.</p>
         <p><b>Celular:</b> arrastra el dedo para girar; mantén ⚡ para acelerar.<br><b>Computadora:</b> mueve el mouse (clic sostenido o espacio = acelerar), o usa flechas/WASD.</p>
       </div>
       <button class="b3d txt b-verde" id="infoVolver" type="button" style="--t:50px"><span class="b-ico">✔</span>&nbsp;Entendido</button>
@@ -131,7 +130,7 @@
   <div id="rapida" class="pausa-fondo" role="dialog" aria-modal="true" aria-label="Partida rápida" hidden>
     <div class="pausa-panel">
       <h2>⚡ Partida rápida</h2>
-      <p class="rapida-nota">Elige la dificultad de los bots. Sin metas ni puntos; se guarda tu mejor largo de cada una.</p>
+      <p class="rapida-nota">Elige la dificultad de los bots. Sin metas ni puntos del portal; se guarda tu mejor puntaje de cada una.</p>
       <div class="pausa-opciones">
         <div class="rapida-fila">
           <button class="b3d b-verde" id="r-dif1" type="button"><span class="b-ico">😬</span><span>Fácil</span><small id="r-rec1">🏆 0</small></button>

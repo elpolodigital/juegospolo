@@ -12,15 +12,11 @@
 [hidden] { display: none !important; }
 .pantalla { position: fixed; inset: 0; }
 .pantalla[hidden] { display: none; }
-/* Inicio con mapa (ESTANDARES-juegos.md, sección 13): la pantalla de inicio, el Modo libre, la navegación cuadrada, la barra del nivel y los cuadros de datos
+/* Inicio con mapa (ESTANDARES-juegos.md, sección 13): el Modo libre, la navegación cuadrada, la barra del nivel y los cuadros de datos
    usan las clases de compartido/inmersivo.css (.pant-menu, .ini-menu, .modo-grupo, .modo-fila, .dif-fila, .libre-*, .barra-nivel, .cuadros-datos, .hud-der.columna). */
 .info-texto { margin: 0 0 14px; text-align: left; font-size: .9rem; line-height: 1.4; color: #e3e5ea; }
 .info-texto p { margin: 0 0 8px; color: inherit; text-shadow: none; }
 .info-texto ul { margin: 0 0 8px; padding-left: 18px; }
-/* La sesión puede tener un nombre largo: se recorta con «…». Sin sesión es tocable (abre el acceso con Google) */
-#sesion { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 30px; }
-#sesion:empty { display: none; }
-#sesion.tocable { cursor: pointer; }
 .libre-nota { min-height: 2.6em; }
 #c-estado { white-space: nowrap; }
 /* Mesa */
@@ -77,28 +73,22 @@
 #toast[hidden] { display: none; }
 </style>
 </head>
-<body class="inmersivo">
-<!-- Navegación cuadrada (13.3): 🎮 siempre; ☰ oculto en el inicio y en la vista principal del mapa -->
+<body class="inmersivo" data-madera-boton="oculto"> <!-- oculto: sin el 🌙/☀️ flotante; el cambio de madera está en ⚙️ Ajustes -->
+<!-- Navegación cuadrada (13.3): 🎮 siempre; ☰ fuera de la vista principal del mapa (el JS lo rotula según la pantalla); ⚙️ Ajustes SOLO cuando el ☰ está oculto (vista principal del mapa): ocupa su lugar -->
 <nav class="nav-juego cuadrada" aria-label="Navegación">
   <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
   <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+  <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes" hidden><span class="b-ico">⚙️</span></button>
 </nav>
 
 <!-- Arriba a la derecha, en columna: sesión y, debajo, monedas (en partida el chip de monedas pasa a la barra del nivel) -->
 <div class="hud hud-der columna" id="hud-sesion">
-  <span class="chip" id="sesion" title="Entrar con Google para guardar tus puntos"></span>
+  <span class="chip chip-sesion" id="sesion"></span>
   <span id="monedas-barra" class="chip chip-monedas" title="Tus monedas"><span class="moneda"></span><span id="monedas-n">0</span></span>
 </div>
 
-<!-- Pantalla de inicio (13.2): se ve UNA sola vez al abrir el juego. Nada vuelve a ella: «inicio» = abrir el mapa -->
-<div class="pant-menu" id="pantalla-inicio" hidden>
-  <div class="ini-menu">
-    <button class="b3d txt b-morado ini-libre" id="btn-inicio-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
-    <button class="b3d txt b-verde ini-jugar" id="btn-inicio-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
-    <button class="b3d txt b-azul ini-mapa" id="btn-inicio-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
-    <button class="b3d txt b-cielo ini-ajustes" id="btn-inicio-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
-  </div>
-</div>
+<!-- Sin pantalla de inicio (13.1, cambio del 27 nov 2026): al abrir se ve directo el mapa del país donde va el jugador (México si es nuevo), con «▶ Jugar» o «▶ Continuar» en el centro.
+     Arriba del mapa: 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info (los dibuja compartido/mapa-niveles.js); ⚙️ Ajustes es el botón de la esquina de arriba a la izquierda. -->
 
 <!-- Modo libre (13.7): pantalla propia, no desplegable -->
 <main class="pant-menu" id="libre" hidden>

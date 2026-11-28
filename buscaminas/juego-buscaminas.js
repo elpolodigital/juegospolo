@@ -1,12 +1,14 @@
 // Ruta: buscaminas/juego-buscaminas.js
-// Buscaminas con el «inicio con mapa» (ESTANDARES-juegos.md, sección 13; referencia: Puzle deslizante).
-// Al abrir se ve UNA SOLA VEZ la pantalla de inicio (♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes); de ahí en adelante el «menú principal» es el MAPA
-// del país donde va el jugador (compartido/mapa-niveles.js, modo soloPaises + unPais): 195 países × 20 niveles = 3 900, con México primero y China al final.
+// Buscaminas con el «inicio con mapa» SIN pantalla de inicio (ESTANDARES-juegos.md, sección 13 con el cambio del 27 nov 2026; referencia: Puzle deslizante).
+// Al abrir se ve directo el MAPA del país donde va el jugador (México si es nuevo), con «▶ Jugar» o «▶ Continuar» en el centro del país y arriba los botones
+// 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info (compartido/mapa-niveles.js, modo soloPaises + unPais): 195 países × 20 niveles = 3 900, con México primero y China al final.
+// ⚙️ Ajustes va en la esquina de arriba a la izquierda, en el lugar del ☰ mientras el ☰ está oculto (vista principal del mapa); cuando el ☰ se ve (Pausa / «¿Salir?»),
+// Ajustes es una opción dentro de ese menú.
 import { encolarNivel } from "../compartido/cola-puntos.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";
-import { configMapa, configLibre, TAMANOS, DENSIDADES, POR_ETAPA } from "./niveles-buscaminas.js";
+import { configMapa, configLibre, TAMANOS, DENSIDADES, POR_ETAPA, monedasGanadas, limitesEstrellas, escalonPorTiempo } from "./niveles-buscaminas.js";
 
 // ===== AJUSTES =====
 const ID = "buscaminas";
@@ -33,6 +35,9 @@ const PAUSA_LARGA = 400;   // ms para poner bandera con pulsación larga
 // El 0 es el tablero entero. Un paso que no agrandaría las casillas (tableros chicos) simplemente no aparece.
 const ZOOMS = [0, 10, 8, 6];
 const TAM_ZOOM_MAX = 72;   // tamaño máximo de casilla con zoom (px)
+// Boost «Detectar mina» (💡): pone una bandera FIJA sobre una mina de verdad. Solo en los niveles del mapa (el Modo libre no tiene monedas).
+const PRECIO_BOOST = 300;       // monedas que cuesta cada uso (las monedas por nivel son de 15 a 45)
+const BOOST_POR_TABLERO = 1;    // usos permitidos por tablero (al reiniciar con la carita se vuelve a poder, pagándolo de nuevo)
 // ===================
 
 const $ = (id) => document.getElementById(id);
@@ -51,6 +56,9 @@ const escribirLS = (k, v) => { try { localStorage.setItem(ID + ":" + k, v); } ca
 //                de eso solo se conservan los récords del Modo libre; el avance del mapa y los récords por nivel se descartan.
 //   "mapa-hecho" nivel más alto TERMINADO del mapa (un solo número: los niveles se abren en orden, así que todos los anteriores están pasados)
 //   "n123"       mejor tiempo (s) del nivel 123 del mapa
+//   "e123"       mejor escalón de estrellas del nivel 123 (1 a 6: 1 a 3 doradas, 4 a 6 moradas; solo adorno)
+//   "gastadas"   monedas gastadas en boosts. Las monedas GANADAS no se guardan: son la suma de lo que pagó cada nivel pasado (monedasGanadas(mapa-hecho)),
+//                así que saldo = ganadas − gastadas y los dos números solo crecen: al unir con la nube se queda el mayor de cada uno y nunca se pierde ni se duplica nada
 //   "3-medio"    mejor tiempo (s) del Modo libre (tablero 3, dificultad Normal)
 const VERSION_DATOS = 2;
 const esClaveLibre = (k) => { const m = /^(\d+)-([a-z]+)$/.exec(k); return !!m && +m[1] >= 1 && +m[1] <= TAMANOS.length && !!DIFS[m[2]]; };
@@ -60,21 +68,23 @@ function limpiar(o) {
   const nuevo = o.v === VERSION_DATOS;
   for (const k in o) {
     const x = Math.floor(Number(o[k]));
-    if (!(x > 0)) continue;
+    if (!(x > 0) || !Number.isFinite(x)) continue;
     if (esClaveLibre(k)) r[k] = x;                                                   // récords del Modo libre: siempre se conservan
     else if (nuevo && k === "mapa-hecho") r[k] = Math.min(TOTAL, x);
+    else if (nuevo && k === "gastadas") r[k] = x;
     else if (nuevo && /^n\d+$/.test(k) && Number(k.slice(1)) <= TOTAL) r[k] = x;
+    else if (nuevo && /^e\d+$/.test(k) && Number(k.slice(1)) <= TOTAL) r[k] = Math.min(6, x);
   }
   return r;
 }
-// Une dos progresos (cualquiera puede ser null). Récords: gana el MENOR tiempo. Avance del mapa: gana el MAYOR.
+// Une dos progresos (cualquiera puede ser null). Tiempos de récord: gana el MENOR. Avance del mapa, estrellas y monedas gastadas: gana el MAYOR.
 function unir(a, b) {
   a = limpiar(a); b = limpiar(b);
   const r = { ...b };
   for (const k in a) {
     if (k === "v") continue;
     const x = Number(a[k]), y = Number(r[k]);
-    r[k] = k === "mapa-hecho" ? Math.max(x || 0, y || 0) : x > 0 && y > 0 ? Math.min(x, y) : x > 0 ? x : y;
+    r[k] = k === "mapa-hecho" || k === "gastadas" || /^e\d+$/.test(k) ? Math.max(x || 0, y || 0) : x > 0 && y > 0 ? Math.min(x, y) : x > 0 ? x : y;
   }
   return Object.keys(r).length > 1 ? r : null;   // solo la marca «v»: no hay nada que unir
 }
@@ -101,6 +111,55 @@ const hechoMax = () => acotar(Math.floor(Number(datos()["mapa-hecho"])) || 0, 0,
 // El mapa pide { hecho, max }: max = el nivel que toca jugar (el siguiente al último terminado)
 function progresoMapa() { const hecho = hechoMax(); return { hecho, max: Math.min(TOTAL, hecho + 1) }; }
 
+// ----- Monedas (chip dorado), estrellas por tiempo y avisos -----
+const fmtNum = (x) => Number(x).toLocaleString("es-MX");
+const gastadas = () => Math.max(0, Math.floor(Number(datos().gastadas)) || 0);
+const saldo = () => Math.max(0, monedasGanadas(hechoMax()) - gastadas());
+function pintarMonedas() {
+  const ico = document.createElement("span");
+  ico.className = "moneda";                       // moneda dibujada con CSS (compartido/inmersivo.css)
+  $("monedas").replaceChildren(ico, document.createTextNode(fmtNum(saldo())));
+}
+// El chip vive arriba a la derecha (bajo la sesión) y, dentro de una partida, pasa a la izquierda del botón 🗺️ (en la barra de arriba al centro)
+function ubicarMonedas() {
+  const chip = $("monedas"), enBarra = !$("barra-nivel").hidden;
+  const destino = enBarra ? $("barra-nivel") : document.querySelector(".hud-der");
+  if (chip.parentNode === destino) return;
+  if (enBarra) destino.prepend(chip); else destino.appendChild(chip);
+}
+// Mejor escalón (0 a 6) del nivel n: 0 si aún no se pasa; si no, lo mayor entre lo guardado y lo que da su mejor tiempo (así subir o bajar los límites nunca quita estrellas)
+function tierNivel(n) {
+  if (n > hechoMax()) return 0;
+  const d = datos(), t = Number(d["n" + n]);
+  return Math.max(1, Number(d["e" + n]) || 0, t > 0 ? escalonPorTiempo(configMapa(n), t) : 0);
+}
+const fmtLimite = (seg) => (seg >= 60 ? Math.floor(seg / 60) + " min" + (seg % 60 ? " " + (seg % 60) + " s" : "") : seg + " s");
+function metaTexto(c, tier) {
+  if (tier >= 6) return "¡Tienes todas las estrellas!";
+  const sig = tier + 1;
+  if (sig === 1) return "Pasa el nivel para ganar la primera estrella";
+  return "Próxima estrella" + (sig >= 4 ? " morada" : "") + ": menos de " + fmtLimite(limitesEstrellas(c)[sig - 1]);
+}
+const textoEstrellas = (t) => (t <= 3 ? t + " de 3 estrellas" : (t - 3) + " de 3 estrellas moradas");
+// 3 estrellas según el escalón: las moradas van reemplazando a las doradas de izquierda a derecha
+function htmlEstrellas(tier, pop) {
+  const mor = Math.max(0, tier - 3), oro = Math.min(tier, 3);
+  let h = "";
+  for (let k = 0; k < 3; k++) {
+    const c = k < mor ? "mor" : k < oro ? "oro" : "vacia";
+    h += '<span class="est ' + c + (pop && c !== "vacia" ? " pop" : "") + '" style="--i:' + k + '"></span>';
+  }
+  return '<span class="fila-est" aria-hidden="true">' + h + "</span>";
+}
+// Aviso corto en el mensaje: a los 3 s vuelve el texto de antes (si en ese tiempo no cambió por otra cosa, como ganar o perder)
+let avisoT = 0, antesAviso = "";
+function aviso(texto) {
+  if (!avisoT) antesAviso = msg.innerHTML; else clearTimeout(avisoT);
+  msg.textContent = texto;
+  const puesto = msg.innerHTML;
+  avisoT = setTimeout(() => { avisoT = 0; if (msg.innerHTML === puesto) msg.innerHTML = antesAviso; }, 3200);
+}
+
 // Elección del Modo libre. Versiones anteriores guardaban en «nivel» la dificultad ("facil"…) o el tamaño.
 const viejo = leerLS("nivel");
 let dif = leerLS("dif");
@@ -109,20 +168,19 @@ let tam = Math.floor(Number(leerLS("tam") ?? viejo));
 if (!(tam >= 1 && tam <= TAMANOS.length)) tam = 1;
 const guardarEleccion = () => { escribirLS("tam", tam); escribirLS("dif", dif); };
 
-let pantalla = "inicio";   // "inicio" (solo al abrir) | "libre" | "mapa" | "juego"
+let pantalla = "mapa";     // "mapa" (al abrir) | "libre" | "juego"
 let modo = "mapa";         // lo que se está jugando: "mapa" (niveles) o "libre" (Modo libre)
 let nivelMapa = 1;         // nivel del mapa en juego
 let mapaEnPrincipal = true; // ¿el mapa está en su vista principal (la del país)? Ahí el ☰ no se ve: el mapa ES el menú principal
-let N, celdas, botones, estado = "fuera", abiertas, banderas, t0, reloj, pausadoEn = 0, modoBandera = false, nube = null, mapa = null;
+let N, celdas, botones, estado = "fuera", abiertas, banderas, t0, reloj, pausadoEn = 0, modoBandera = false, nube = null, mapa = null, boostsUsados = 0;
 
 // ===== Pantallas =====
-// «inicio» significa siempre «abrir el mapa»: el ☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa, nunca a la pantalla de inicio.
+// Ya no hay pantalla de inicio: el mapa es lo primero que se ve y el único «menú principal». El ☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa.
 function irA(p, n, alcanzado) {
   pantalla = p;
   clearInterval(reloj); pausadoEn = 0;
   tab.style.visibility = "";
   const jugando = p === "juego";
-  $("pantalla-inicio").hidden = p !== "inicio";
   $("pantalla-libre").hidden = p !== "libre";
   zona.hidden = controles.hidden = $("barra-nivel").hidden = $("cuadros").hidden = !jugando;
   $("btn-mapa-juego").hidden = modo === "libre";       // el 🗺️ solo en los niveles (el Modo libre no tiene mapa)
@@ -131,12 +189,15 @@ function irA(p, n, alcanzado) {
   if (!jugando) estado = "fuera";
   pintarBotonMenu();
   if (p === "libre") pintarLibre();
+  ubicarMonedas(); pintarMonedas(); pintarBoost();
 }
-// ☰ (sección 13.3): oculto en la pantalla de inicio y en la vista principal del mapa; «Atrás» en las vistas internas del mapa;
-// «Pausa» en una partida del Modo libre y «Volver al menú principal» en las demás pantallas
+// ☰ (sección 13.3): oculto en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Pausa» en una partida del Modo libre y
+// «Volver al menú principal» en las demás pantallas. ⚙️ Ajustes ocupa el lugar del ☰ cuando el ☰ está oculto (así nunca se ven los dos a la vez).
 function pintarBotonMenu() {
   const enMapa = !!mapa && mapa.abierto();
-  btnMenu.hidden = pantalla === "inicio" || (enMapa && mapaEnPrincipal);
+  const sinMenu = enMapa && mapaEnPrincipal;
+  btnMenu.hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
   const texto = enMapa ? "Atrás" : pantalla === "juego" && modo === "libre" ? "Pausa" : "Volver al menú principal";
   btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
 }
@@ -187,9 +248,18 @@ function pintarLibre() {
 
 // ----- Mapa de niveles estándar (compartido/mapa-niveles.js) -----
 function infoNivel(n) {
-  const c = configMapa(n), t = datos()["n" + n];
+  const c = configMapa(n), t = datos()["n" + n], tier = tierNivel(n);
   const clase = c.dif === "f" ? "b-verde" : c.dif === "n" ? "b-azul" : "b-rojo";   // verde fácil · azul normal · rojo difícil
-  return { sub: `${c.cols}×${c.filas}`, clase, aria: `${DIF_NIVEL[c.dif]}, ${c.cols} por ${c.filas}, ${c.minas} minas` + (t ? `, mejor tiempo ${t} segundos` : "") };
+  const aria = `${DIF_NIVEL[c.dif]}, ${c.cols} por ${c.filas}, ${c.minas} minas` + (t ? `, mejor tiempo ${t} segundos` : "") + (tier ? ", " + textoEstrellas(tier) : "");
+  return { sub: `${c.cols}×${c.filas}`, clase, aria, estrellasHtml: htmlEstrellas(tier) };   // estrellitas entre el número y el tamaño (vacías mientras no se pasa)
+}
+// Estrellas del país: doradas y moradas ganadas / posibles (una morada también cuenta como dorada, ya que reemplaza a la dorada de ese escalón)
+function resumenEstrellas(desde, hasta) {
+  let oro = 0, mor = 0;
+  for (let n = desde; n <= hasta; n++) { const t = tierNivel(n); mor += Math.max(0, t - 3); oro += Math.min(t, 3); }
+  const posibles = (hasta - desde + 1) * 3;
+  return '<span><i class="est oro"></i>' + oro + " / " + posibles + " <small>doradas</small></span>" +
+         '<span><i class="est mor"></i>' + mor + " / " + posibles + " <small>moradas</small></span>";
 }
 
 // Ventana «Cómo se juega» (usa los estilos de la ventana de pausa)
@@ -206,7 +276,8 @@ function mostrarInfo() {
     "Mantén pulsado (o clic derecho) para poner una bandera 🚩 donde creas que hay una mina. También sirve el botón 🚩.",
     "Si tocas un número que ya tiene todas sus banderas, se abren las casillas que le faltan.",
     "Ganas al abrir todas las casillas sin mina. Los niveles se abren en orden: cada país tiene 20 y, al terminarlo, el agua llena su silueta y se abre el siguiente país.",
-    "Los puntos se dan la primera vez que pasas cada nivel. El Modo libre no da puntos.",
+    "Los puntos y las monedas (de 15 a 45) se dan la primera vez que pasas cada nivel. Las estrellas son un adorno por tiempo: 3 doradas y 3 moradas, más rápido = más estrellas.",
+    "💡 «Detectar mina» (" + PRECIO_BOOST + " monedas, una vez por tablero) pone una bandera fija sobre una mina. Solo en los niveles del mapa; el Modo libre no da puntos ni monedas.",
   ]) {
     const q = document.createElement("p");
     q.textContent = x;
@@ -242,6 +313,7 @@ mapa = montarMapa({
   progreso: progresoMapa,
   jugarNivel: jugarMapa,
   infoNivel,
+  resumenEstrellas,
   botonesExtra: [{ icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: () => irA("libre") }],
   alInfo: mostrarInfo,
   alCambiarVista: (esPrincipal) => { mapaEnPrincipal = esPrincipal; pintarBotonMenu(); },   // el ☰ se rotula según la vista
@@ -260,9 +332,10 @@ function vecinos(i) {
 
 function mensajeInicial() {
   const m = datos()[N.clave];
-  msg.innerHTML = m
+  const meta = modo === "mapa" ? `<span class="meta-estrellas">${htmlEstrellas(tierNivel(N.nivel))}<span>${metaTexto(N, tierNivel(N.nivel))}</span></span>` : "";
+  msg.innerHTML = (m
     ? `${N.titulo} · mejor tiempo: <b>${m} s</b>`
-    : `${N.titulo}: toca una casilla para empezar. Mantén pulsado para poner bandera.`;
+    : `${N.titulo}: toca una casilla para empezar. Mantén pulsado para poner bandera.`) + meta;
   $("mejor").textContent = m ? m + " s" : "–";
 }
 
@@ -278,7 +351,9 @@ function nueva() {
     N = { ...configLibre(tam, dif), puntos: 0, clave: clave(tam, dif), nivel: tam, titulo: `Modo libre · ${TAMANOS[tam - 1].cols}×${TAMANOS[tam - 1].filas} · ${DIFS[dif].nombre}` };
     pintarNombre("♾️ Modo libre " + DIFS[dif].emoji);
   }
+  msg.classList.toggle("con-estrellas", modo === "mapa");   // en los niveles el mensaje lleva estrellas y monedas: se reserva más alto
   clearInterval(reloj);
+  clearTimeout(avisoT); avisoT = 0; boostsUsados = 0;
   pausadoEn = 0;
   tab.style.visibility = "";
   estado = "listo"; abiertas = 0; banderas = 0; t0 = 0;
@@ -299,6 +374,7 @@ function nueva() {
   $("tiempo").textContent = "0";
   actualizarMinas();
   mensajeInicial();
+  pintarBoost();
 }
 
 // En pantalla horizontal el tablero se dibuja GIRADO (columnas y filas intercambiadas) para que quepa mejor.
@@ -382,7 +458,9 @@ addEventListener("keydown", (e) => {
   if (e.key === "+" || e.key === "=") cambiarZoom(1, false);
   else if (e.key === "-" || e.key === "_") cambiarZoom(-1, false);
 });
-new ResizeObserver(ajustarTam).observe(zona); // cubre girar el celular, pantalla completa y cambios de ventana
+const observador = new ResizeObserver(ajustarTam);
+observador.observe(zona);   // cubre girar el celular, pantalla completa y cambios de ventana
+observador.observe(msg);    // el mensaje cambia de alto (estrellas, monedas, avisos): el tablero se reacomoda para que nada quede tapado
 
 function actualizarMinas() { $("minas").textContent = N.minas - banderas; }
 
@@ -412,7 +490,8 @@ function pintar(i) {
     b.setAttribute("aria-label", c.n ? c.n + " minas cerca" : "Vacía");
   } else if (c.bandera) {
     b.textContent = "🚩";
-    b.setAttribute("aria-label", "Bandera");
+    if (c.auto) b.classList.add("auto");
+    b.setAttribute("aria-label", c.auto ? "Bandera del boost (fija)" : "Bandera");
   } else b.setAttribute("aria-label", "Casilla cerrada");
 }
 
@@ -460,8 +539,8 @@ function acorde(i) {
 function bandera(i) {
   if (estado === "perdio" || estado === "gano" || estado === "fuera") return;
   const c = celdas[i];
-  if (c.abierta) return;
-  if (!c.bandera && banderas >= N.minas) return;
+  if (c.abierta || c.auto) return;   // la bandera del boost no se quita
+  // Sin límite de banderas: se pueden poner las que se quiera (el contador 💣 baja de cero si hay más banderas que minas)
   c.bandera = !c.bandera;
   banderas += c.bandera ? 1 : -1;
   pintar(i); actualizarMinas();
@@ -477,6 +556,7 @@ function perder(causa) {
   });
   botones[causa].className = "c boom"; botones[causa].textContent = "💥";
   cara.textContent = "😵";
+  pintarBoost();
   msg.textContent = "¡Boom! Toca la carita para intentarlo de nuevo.";
 }
 
@@ -499,8 +579,17 @@ function revisarVictoria() {
     pts = 1; // 1 punto del portal por nivel pasado por primera vez (ESTANDARES-juegos.md, sección 12)
     if (N.nivel % POR_ETAPA === 0) extra = " 🎉 ¡País completado!";
   }
+  // Estrellas por tiempo (solo en el mapa): se guarda el mejor escalón de todas las partidas
+  let estrellas = "";
+  if (modo === "mapa") {
+    const prev = Number(d["e" + N.nivel]) || 0, mejor = Math.max(prev, escalonPorTiempo(N, seg));
+    d["e" + N.nivel] = mejor;
+    estrellas = `<span class="est-vic">${htmlEstrellas(mejor, true)}</span><br>` + (mejor > prev && prev ? "¡Nueva estrella! " : "") + metaTexto(N, mejor) +
+      (pts ? `<br><span class="moneda"></span>+${N.monedas} monedas` : "");
+  }
   guardarDatos(d);
-  msg.innerHTML = `¡Ganaste en <b>${seg} s</b>!${pts ? " +1 punto." : ""}${rec}${extra}`;
+  msg.innerHTML = `¡Ganaste en <b>${seg} s</b>!${pts ? " +1 punto." : ""}${rec}${extra}` + (estrellas ? "<br>" + estrellas : "");
+  pintarMonedas(); pintarBoost();
 
   // ➡️ siguiente nivel; al terminar un país el botón lleva al mapa para ver SUBIR el agua
   if (modo === "mapa") {
@@ -553,6 +642,39 @@ tab.addEventListener("keydown", (e) => {
   else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tocar(+b.dataset.i); }
 });
 
+// ===== Boost «Detectar mina» =====
+// Visible solo en un nivel del mapa mientras se juega. Cuesta PRECIO_BOOST monedas y pone una bandera fija (no se quita) sobre una mina.
+// Prefiere minas pegadas a una casilla ya abierta (le sirven al jugador para razonar). No cambia el tiempo, las estrellas ni los récords.
+function pintarBoost() {
+  const b = $("boost");
+  const visible = pantalla === "juego" && modo === "mapa" && (estado === "listo" || estado === "jugando");
+  b.hidden = !visible;
+  if (!visible) return;
+  $("boost-precio").textContent = PRECIO_BOOST;
+  const t = `Detectar mina: pone una bandera fija sobre una mina (${PRECIO_BOOST} monedas${boostsUsados >= BOOST_POR_TABLERO ? "; ya lo usaste en este tablero" : ""})`;
+  b.title = t; b.setAttribute("aria-label", t);
+}
+function usarBoost() {
+  if (modo !== "mapa" || (estado !== "listo" && estado !== "jugando")) return;
+  if (estado === "listo") return aviso("Toca una casilla primero: las minas se colocan con tu primer toque.");
+  if (boostsUsados >= BOOST_POR_TABLERO) return aviso("Ya usaste «Detectar mina» en este tablero.");
+  if (saldo() < PRECIO_BOOST) return aviso(`Te faltan ${fmtNum(PRECIO_BOOST - saldo())} monedas para «Detectar mina» (${PRECIO_BOOST}).`);
+  const candidatas = [];
+  celdas.forEach((c, i) => { if (c.mina && !c.bandera) candidatas.push(i); });
+  if (!candidatas.length) return aviso("Todas las minas ya tienen bandera.");
+  const frontera = candidatas.filter((i) => vecinos(i).some((v) => celdas[v].abierta));
+  const lista = frontera.length ? frontera : candidatas;
+  const i = lista[Math.floor(Math.random() * lista.length)];
+  celdas[i].bandera = true; celdas[i].auto = true; banderas++; boostsUsados++;
+  const d = datos();
+  d.gastadas = gastadas() + PRECIO_BOOST;
+  guardarDatos(d);
+  pintar(i); actualizarMinas(); pintarMonedas(); pintarBoost();
+  try { botones[i].scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}   // con zoom, que la bandera quede a la vista
+  aviso(`💡 Bandera puesta sobre una mina (−${PRECIO_BOOST} monedas).`);
+}
+$("boost").addEventListener("click", usarBoost);
+
 $("cara").addEventListener("click", nueva);
 $("modo").addEventListener("click", () => {
   modoBandera = !modoBandera;
@@ -566,18 +688,13 @@ btnSig.addEventListener("click", () => {
   } else if (tam < TAMANOS.length) { tam++; guardarEleccion(); nueva(); }
 });
 
-// ===== Pantalla de inicio (sección 13.2): se ve una sola vez =====
-// Jugar = el nivel que toca; mientras no se haya pasado ninguno, abre el mapa en el nivel 1 (con «▶ Jugar» en el centro de México)
-$("btn-inicio-jugar").addEventListener("click", () => { if (hechoMax() === 0) irA("mapa", 1); else jugarMapa(progresoMapa().max); });
-$("btn-inicio-libre").addEventListener("click", () => irA("libre"));
-$("btn-inicio-mapa").addEventListener("click", () => irA("mapa"));
-$("btn-inicio-ajustes").addEventListener("click", () => abrirAjustes());
 $("btn-libre-jugar").addEventListener("click", () => jugarLibre(tam));
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());   // ⚙️ de la esquina (solo se ve en la vista principal del mapa)
 
 // ===== Menús de pausa (sección 13.6 y 13.7) =====
 // Mientras está abierto, el reloj se congela y el tablero se oculta (para que no sirva de «descanso» para pensar).
 function congelar() {
-  if (estado !== "jugando") return;
+  if (estado !== "jugando" || pausadoEn) return;   // si ya está congelado (Ajustes abierto desde la pausa) no se pierde el momento en que empezó
   pausadoEn = Date.now();
   clearInterval(reloj);
   tab.style.visibility = "hidden";
@@ -598,6 +715,7 @@ const pausaSalir = crearMenuPausa({
   textoSalir: "Salir al mapa",
   ayudaSalir: ayudaPerder,
   puedeAbrir: () => pantalla === "juego" && modo === "mapa",
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaSalir.abrir() }) }],   // el ☰ está a la vista: Ajustes va aquí dentro
   alAbrir: alAbrirPausa,
   alContinuar: () => descongelar(true),
   alSalir: () => { descongelar(false); irA("mapa", nivelMapa); },
@@ -609,6 +727,7 @@ const pausaLibre = crearMenuPausa({
   textoSalir: "Salir a elegir tablero",
   ayudaSalir: ayudaPerder,
   puedeAbrir: () => pantalla === "juego" && modo === "libre",
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaLibre.abrir() }) }],
   alAbrir: alAbrirPausa,
   alContinuar: () => descongelar(true),
   alSalir: () => { descongelar(false); irA("libre"); },
@@ -649,11 +768,12 @@ async function instalarJuego() {
     : "Abre el menú de Chrome (⋮) y elige «Instalar aplicación» o «Agregar a la pantalla de inicio». Si no aparece, comprueba que no estés en modo incógnito y que Chrome esté actualizado.");
 }
 
-// ===== ⚙️ Ajustes (sección 13.8; solo desde la pantalla de inicio) =====
+// ===== ⚙️ Ajustes (sección 13.8): desde el ⚙️ de la esquina (vista principal del mapa) o desde ☰ → Ajustes dentro de una partida =====
+// Abierto desde una pausa, el reloj sigue congelado y, al cerrar Ajustes, vuelve la ventana de pausa (alCerrar).
 // Lleva «Instalar solo este juego» (si no estás ya dentro de la app instalada) y el cambio de madera clara/oscura (el botón flotante 🌙/☀️ está
 // oculto con data-madera-boton="oculto"). No lleva «Borrar todo el historial» (MOSTRAR_BORRAR_HISTORIAL sería false): el juego se publica sin él.
 let ajustesAbierto = false;
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) {
   if (ajustesAbierto) return;
   ajustesAbierto = true;
   const foco = document.activeElement;
@@ -668,6 +788,7 @@ function abrirAjustes() {
   function cerrar() {
     fondo.remove(); removeEventListener("keydown", tecla, true); notaInstalar = () => {}; ajustesAbierto = false;
     try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+    if (alCerrar) alCerrar();
   }
   addEventListener("keydown", tecla, true);
   fondo.addEventListener("click", (e) => { if (e.target === fondo) cerrar(); });
@@ -692,7 +813,7 @@ function abrirAjustes() {
   try { lista.querySelector("button").focus({ preventScroll: true }); } catch (e) {}
 }
 
-irA("inicio");   // única vez que se ve: al abrir el juego
+irA("mapa");   // lo primero que se ve: el país donde va el jugador (México si es nuevo), con «▶ Jugar» o «▶ Continuar» en el centro
 
 // ----- Sesión y nube (opcionales: si Firebase no carga, el juego igual funciona) -----
 let haySesion = false;
@@ -715,6 +836,7 @@ import("../compartido/progreso.js").then((p) => {
     clave: ID + ":mejores",
     fusionar: unir,
     alCambiar: () => { // repinta lo que se ve, sin tocar la partida en curso
+      pintarMonedas(); pintarBoost();
       if (pantalla === "libre") pintarLibre();
       else if (pantalla === "mapa") mapa.refrescar();
       else if (pantalla === "juego" && estado === "listo") mensajeInicial();

@@ -1,5 +1,5 @@
 // Ruta: spider/juego-spider.js
-// Solitario Spider con el inicio con mapa (ESTANDARES-juegos.md, sección 13, estilo Deslizante): pantalla de inicio (una sola vez) → mapa de países (menú principal), Modo libre y partida.
+// Solitario Spider con el inicio con mapa (ESTANDARES-juegos.md, sección 13, estilo Deslizante): SIN pantalla de inicio (cambio del 27 nov 2026): al abrir se ve directo el mapa del país (menú principal) con «▶ Jugar/Continuar» al centro; arriba 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info y, en la esquina, ⚙️ Ajustes (en el lugar del ☰ mientras el ☰ está oculto).
 // Niveles: campaña de 3 900 = 195 países × 20 (niveles-spider.js, generado por generar-niveles-spider.mjs; los que todavía no tienen reparto salen «🚧 todavía no creado»).
 // Cada nivel guarda su mejor tiempo y hasta 3 estrellas (estrellas-spider.js); las monedas siguen saliendo solo la primera vez (economia-spider.js).
 import { DIFICULTADES, PALOS, nuevaPartida, clonar, largoTramo, puedeMover, mover, puedeRepartir, repartir, ganada, jugadas, palo, rango, SERIES } from "./logica-spider.js";
@@ -37,10 +37,10 @@ function guardar() { // pasa por unirProgresoSpider para dejar las claves en el 
   if (nube) nube.guardado();
 }
 let reiniciando = false; // true mientras se borra el historial (Ajustes): la sincronización con la nube no vuelve a traer lo borrado
-import("../compartido/progreso.js").then((m) => { nube = m.conectar("spider", { clave: CLAVE, fusionar: (x, y) => (reiniciando ? null : unirProgresoSpider(x, y)), alCambiar: (u) => { prog = { ...prog, ...u }; mapa.refrescar(); pintarMonedas(); pintarInicio(); if (pantalla === "libre") pintarLibre(); } }); }).catch(() => {}); // con el progreso de la cuenta el mapa se redibuja solo
+import("../compartido/progreso.js").then((m) => { nube = m.conectar("spider", { clave: CLAVE, fusionar: (x, y) => (reiniciando ? null : unirProgresoSpider(x, y)), alCambiar: (u) => { prog = { ...prog, ...u }; mapa.refrescar(); pintarMonedas(); if (pantalla === "libre") pintarLibre(); } }); }).catch(() => {}); // con el progreso de la cuenta el mapa se redibuja solo
 
 // ---------- Pantallas ----------
-let pantalla = "inicio", mapaEnPrincipal = true, pal = 1, dif = 1, recientes = [], e = null, historial = [], sel = null, fin = false, pausado = false;
+let pantalla = "mapa", mapaEnPrincipal = true, pal = 1, dif = 1, recientes = [], e = null, historial = [], sel = null, fin = false, pausado = false;
 let t0 = 0, acum = 0, verificada = false, nivel = 0; // nivel 0 = modo libre
 let usos = { pista: 0, retro: 0, r: 0, p: 0 }; // pista / retro = ayudas de PAGO usadas en este intento (los topes se reinician al reiniciar) · r / p = veces que el jugador pidió ↶ / 💡 (para el reto de la 3.ª estrella)
 let resultado = null; // ventana «¡Ganaste!» (sobre el tablero)
@@ -59,13 +59,12 @@ let colecc = [], mostradas = 0, fantasmas = [], animTimers = [], finAnim = 0, tb
 const btnMenu = $("btn-menu");
 if (prog.opc) { pal = PALOS.includes(prog.opc.palos) ? prog.opc.palos : 1; dif = DIFICULTADES[prog.opc.dif - 1] ? prog.opc.dif : 1; }
 
-// Pantallas (13.1): «inicio» (solo al abrir el juego) · «libre» (opciones del Modo libre) · «juego» (una partida) · «mapa» (el menú principal: lo dibuja compartido/mapa-niveles.js).
-// «inicio» como destino NO existe después de abrir: el ☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa (irMenu).
+// Pantallas (13.1): «mapa» (al abrir: el menú principal, lo dibuja compartido/mapa-niveles.js) · «libre» (opciones del Modo libre) · «juego» (una partida). Ya no hay pantalla de inicio:
+// el ☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa (irMenu).
 function mostrar(p) {
   pantalla = p;
   quitarResultado();
   if (p !== "juego") { $("toast").hidden = true; clearTimeout(aviso.id); } // un aviso del nivel (metas de las estrellas) no se queda tapando el mapa o la celebración
-  $("pantalla-inicio").hidden = p !== "inicio";
   $("libre").hidden = p !== "libre";
   $("juego").hidden = p !== "juego";
   $("barra-nivel").hidden = p !== "juego";
@@ -76,16 +75,15 @@ function mostrar(p) {
   if (p !== "mapa") { mapa.cerrar(); cel.quitar(); cel.quitarTexto(); } // la celebración sí sigue cuando se abre el mapa (lo hace ella misma)
   if (p === "juego") pintar();
   if (p === "libre") pintarLibre();
-  if (p === "inicio") pintarInicio();
   pintarMonedas();
 }
-// ☰ (13.3): oculto en el inicio y en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Pausa» en una partida del Modo libre; «Volver al menú principal» en lo demás
+// ☰ (13.3): oculto en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Pausa» en una partida del Modo libre y «Volver al menú principal» en las demás pantallas.
+// ⚙️ Ajustes ocupa el lugar del ☰ cuando el ☰ está oculto (así nunca se ven los dos a la vez); con el ☰ a la vista, Ajustes es una opción dentro de su menú de pausa.
 function rotularMenu() {
-  let texto = "Volver al menú principal", oculto = false;
-  if (pantalla === "inicio") oculto = true;
-  else if (pantalla === "mapa") { oculto = mapaEnPrincipal; texto = "Atrás"; }
-  else if (pantalla === "juego" && !nivel && !fin) texto = "Pausa";
-  btnMenu.hidden = oculto; btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
+  const enMapa = pantalla === "mapa", sinMenu = enMapa && mapaEnPrincipal;
+  const texto = enMapa ? "Atrás" : pantalla === "juego" && !nivel && !fin ? "Pausa" : "Volver al menú principal";
+  btnMenu.hidden = sinMenu; $("btn-ajustes").hidden = !sinMenu;
+  btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
 }
 // El chip de monedas vive arriba a la derecha (bajo la sesión) y, dentro de una partida, pasa a la izquierda del botón 🗺️ en la barra del nivel
 function ubicarMonedas() {
@@ -107,16 +105,13 @@ function gastar(n) { if (!gastarMonedas(prog.cartera, idDisp, n)) return false; 
 const proximoNivel = () => Math.min(Math.max(1, prog.niv.max), ETAPAS.total);
 // Texto «Nivel 3 · México» del nivel n (el número es el del país: 1 a 20)
 function nombreNivel(n) { const x = ETAPAS.etapaDe(n); return "Nivel " + x.k + " · " + ETAPAS.nombreEtapa(n); }
-function pintarInicio() { const b = $("btn-inicio-jugar"); b.title = "Jugar · " + nombreNivel(proximoNivel()); b.setAttribute("aria-label", b.title); } // en el centro del país el botón dice «Jugar» hasta pasar el primer nivel y «Continuar» después (etiquetaContinuar)
-// «inicio» siempre significa «abrir el mapa» en el país donde va el jugador
+// «menú principal» siempre significa «abrir el mapa» en el país donde va el jugador
 function abrirMapa(n, alcanzado) { mostrar("mapa"); mapa.abrir(n || proximoNivel(), alcanzado); }
 const irMenu = () => abrirMapa(proximoNivel());
 function jugarNivel(n) { if (nivelDe(n)) empezar(n); else aviso("🚧 Los niveles todavía no están creados"); }
-// Pantalla de inicio: Jugar = el nivel que toca (si no hay ninguno pasado, abre el mapa en el nivel 1) · Modo libre · Mapa · Ajustes
-$("btn-inicio-jugar").addEventListener("click", () => { if (prog.niv.hecho === 0) abrirMapa(1); else jugarNivel(proximoNivel()); });
-$("btn-inicio-libre").addEventListener("click", () => mostrar("libre"));
-$("btn-inicio-mapa").addEventListener("click", () => irMenu());
-$("btn-inicio-ajustes").addEventListener("click", () => abrirAjustes());
+// Esc en las opciones del Modo libre = volver al mapa (en el mapa lo maneja el propio mapa; en una partida, el menú de pausa)
+addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pantalla === "libre") { ev.preventDefault(); irMenu(); } });
+$("btn-ajustes").addEventListener("click", () => abrirAjustes()); // ⚙️ de la esquina (solo se ve en la vista principal del mapa)
 
 // ---------- Info: «Cómo se juega» ----------
 const infoFondo = $("info-fondo");
@@ -126,10 +121,8 @@ $("info-ok").addEventListener("click", cerrarInfo);
 infoFondo.addEventListener("click", (ev) => { if (ev.target === infoFondo) cerrarInfo(); });
 addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !infoFondo.hidden) { ev.preventDefault(); ev.stopPropagation(); cerrarInfo(); } }, true);
 
-// ---------- 👤 Sesión (arriba a la derecha; se carga aparte: sin internet el juego funciona igual). Sin sesión, tocar el chip abre el acceso con Google ----------
-let entrarFn = null, haySesion = false;
-import("../compartido/jugador.js").then((m) => { entrarFn = m.entrar; m.alCambiarSesion((u) => { haySesion = !!u; $("sesion").textContent = u ? (u.displayName || "Jugador") : "👤 Iniciar sesión"; $("sesion").classList.toggle("tocable", !u); }); }).catch(() => {});
-$("sesion").addEventListener("click", () => { if (!haySesion && entrarFn) entrarFn().catch((err) => aviso(err.message)); });
+// ---------- 👤 Sesión (arriba a la derecha; se carga aparte: sin internet el juego funciona igual). Para iniciar sesión se usa el portal ----------
+import("../compartido/jugador.js").then((m) => m.alCambiarSesion((u) => { $("sesion").textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })).catch(() => {});
 
 // ---------- Modo libre (pantalla propia: palos, dificultad, nota, récord y «Jugar») ----------
 const SIMBOLOS_PALOS = ["♠", "♠♥", "♠♥♣", "♠♥♣♦"];
@@ -632,6 +625,7 @@ const pausaNivel = crearMenuPausa({
   textoSalir: "Salir al mapa",
   ayudaSalir: "Se pierde lo avanzado en este nivel. Las monedas que gastaste no vuelven.",
   puedeAbrir: () => pantalla === "juego" && !fin && !!nivel,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaNivel.abrir() }) }], // el ☰ está a la vista: Ajustes va aquí dentro
   alAbrir: alAbrirPausa,
   alContinuar: alContinuarPausa,
   alSalir: () => { pausado = false; irMenu(); },
@@ -642,6 +636,7 @@ const pausaLibre = crearMenuPausa({
   textoSalir: "Salir a elegir tablero",
   ayudaSalir: "La partida termina; no se pierde ningún récord.",
   puedeAbrir: () => pantalla === "juego" && !fin && !nivel,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaLibre.abrir() }) }],
   alAbrir: alAbrirPausa,
   alContinuar: alContinuarPausa,
   alSalir: () => { pausado = false; mostrar("libre"); },
@@ -660,7 +655,8 @@ addEventListener("keydown", (ev) => {
   ev.preventDefault(); mapa.principal();
 });
 
-// ---------- ⚙️ Ajustes (13.8): se abre desde la pantalla de inicio ----------
+// ---------- ⚙️ Ajustes (13.8): desde el ⚙️ de la esquina (vista principal del mapa) o desde ☰ → Ajustes dentro de una partida ----------
+// Abierto desde una pausa, el reloj sigue detenido y, al cerrar Ajustes, vuelve la ventana de pausa (alCerrar). Lleva el cambio de madera clara/oscura (el botón flotante 🌙/☀️ está oculto con data-madera-boton="oculto").
 const MOSTRAR_BORRAR_HISTORIAL = true; // BOTÓN TEMPORAL DE PRUEBAS: «Borrar todo el historial y reiniciar». DEBE quedar en false antes de pasar Spider a la zona «Juegos»
 // Borra en este dispositivo el progreso (niveles, estrellas, monedas, récords) y los puntos pendientes de Spider y, con sesión, deja vacío el de la cuenta
 // (si no, la sincronización lo volvería a traer). NO toca los puntos que el perfil del portal ya recibió. Devuelve true / false (no se pudo en la cuenta) / null (sin sesión).
@@ -679,7 +675,7 @@ async function borrarHistorial() {
   } catch (err) { console.warn("borrar historial (nube):", err.code || err.message); return false; }
 }
 let ajustesAbierto = false;
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) {
   if (ajustesAbierto) return;
   ajustesAbierto = true;
   const foco = document.activeElement;
@@ -695,6 +691,7 @@ function abrirAjustes() {
   function cerrar() {
     fondo.remove(); removeEventListener("keydown", tecla, true); ajustesAbierto = false;
     try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (err) {}
+    if (alCerrar) alCerrar();
   }
   addEventListener("keydown", tecla, true);
   fondo.addEventListener("click", (ev) => { if (ev.target === fondo && !ocupado) cerrar(); });
@@ -707,7 +704,12 @@ function abrirAjustes() {
     return b;
   };
   boton("ℹ️", "Cómo se juega", "b-azul", () => { cerrar(); abrirInfo(); });
-  boton("💾", "Copia de seguridad", "b-oro", () => { cerrar(); import("../compartido/almacen.js").then((m) => m.abrirPanelCopias()).catch(() => aviso("No se pudo abrir la copia de seguridad.")); });
+  const oscura = () => document.documentElement.classList.contains("oscura");
+  const rotular = (b) => { b.firstChild.textContent = oscura() ? "☀️" : "🌙"; b.lastChild.textContent = oscura() ? "Madera clara" : "Madera oscura"; };
+  const bMadera = boton("", "", "b-oro", () => import("../compartido/fondo-madera.js").then((m) => { m.alternarMadera(); rotular(bMadera); }).catch(() => {}));
+  bMadera.insertBefore(el("span", "b-ico"), bMadera.firstChild);
+  rotular(bMadera);
+  boton("💾", "Copia de seguridad", "b-azul", () => { cerrar(); import("../compartido/almacen.js").then((m) => m.abrirPanelCopias()).catch(() => aviso("No se pudo abrir la copia de seguridad.")); });
   if (MOSTRAR_BORRAR_HISTORIAL) {
     const TXT = "Borrar todo el historial y reiniciar";
     const borrar = boton("🗑️", TXT, "b-rojo", async () => {
@@ -733,4 +735,4 @@ function abrirAjustes() {
   try { lista.querySelector("button").focus({ preventScroll: true }); } catch (err) {}
 }
 
-mostrar("inicio"); // única vez que se ve la pantalla de inicio: al abrir el juego
+irMenu(); // lo primero que se ve: el mapa del país donde va el jugador (México si es nuevo), con «▶ Jugar» o «▶ Continuar» en el centro
