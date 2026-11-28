@@ -6,7 +6,7 @@ Referencias: **2048** (capa «Comenzar», opciones dentro de ☰ Pausa y mapa co
 
 **Cambio de estándar (21 nov 2026): el juego abre directo en el nivel y no hay pantalla de menú principal.** Al abrir se ve el juego ya cargado, tapado por una capa semitransparente con un solo botón verde **▶ Comenzar**. Las opciones (♾️ Modo libre, 📋 Niveles, 🔄 Reiniciar, 🚪 Menú principal) están en el menú del botón **☰ Pausa**. Esto reemplaza al velo con tres botones (♾️ · 🗂️ · ▶ Continuar) y a las columnas de botones del menú principal; ver secciones 7 y 9. Los juegos que todavía no se tocan (p. ej. Spider) siguen con el velo viejo hasta que se migren; Deslizante ya no usa el velo: tiene su propio inicio (sección 13). Referencia nueva: **2048** (Comenzar + ☰ Pausa con Modo libre y Niveles + mapa con listas de 5 columnas).
 
-**Segundo estándar de inicio (23 nov 2026): «Inicio con mapa» (el de Puzle deslizante), sección 13.** Existen ahora DOS formas de abrir un juego: la capa «▶ Comenzar» (secciones 7 y 9, referencia 2048) y el **inicio con mapa** (pantalla con ♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes, y el mapa de un solo país como menú principal; referencia **Puzle deslizante**). Se usa el que se pida: cuando se diga «inicio con mapa» o «inicio estilo Deslizante» se aplica la sección 13 completa (con su revisión 13.11 en lugar de la 9) y, en ese juego, **manda la 13 sobre 1, 7 y 9 en lo que se contradigan** (los puntos donde difiere están en el recuadro 13.3). Sus estilos compartidos están al final de `compartido/inmersivo.css` (bloque «INICIO CON MAPA»). **Agua** (24 nov 2026) es el primer juego que usa esas clases directamente, sin copiarlas a su HTML; Deslizante todavía las trae duplicadas con otros nombres.
+**Segundo estándar de inicio (23 nov 2026): «Inicio con mapa» (el de Puzle deslizante), sección 13.** Existen ahora DOS formas de abrir un juego: la capa «▶ Comenzar» (secciones 7 y 9, referencia 2048) y el **inicio con mapa** (**sin pantalla de inicio desde el 27 nov 2026**: el juego abre directo en el mapa de un solo país, que es el menú principal, con ⚙️ Ajustes en la esquina; referencia **Buscaminas**; Puzle deslizante y Agua todavía traen la pantalla de inicio anterior y están por migrar). Se usa el que se pida: cuando se diga «inicio con mapa» o «inicio estilo Deslizante» se aplica la sección 13 completa (con su revisión 13.11 en lugar de la 9) y, en ese juego, **manda la 13 sobre 1, 7 y 9 en lo que se contradigan** (los puntos donde difiere están en el recuadro 13.3). Sus estilos compartidos están al final de `compartido/inmersivo.css` (bloque «INICIO CON MAPA»). **Agua** (24 nov 2026) es el primer juego que usa esas clases directamente, sin copiarlas a su HTML; Deslizante todavía las trae duplicadas con otros nombres.
 
 ## 1. Botones fijos (en TODOS los juegos)
 
@@ -294,44 +294,31 @@ Hay **tres** cosas distintas y no se mezclan:
 
 ## 13. Inicio con mapa (estándar «estilo Deslizante», 23 nov 2026)
 
-Referencia: **Puzle deslizante** (`5deslizante/index-5deslizante.html`, `juego-5deslizante.js`). Se aplica **cuando se pide** («pon el inicio con mapa», «inicio estilo Deslizante») a juegos **por niveles con el mapa solo de países** (sección A-bis). Estilos compartidos: bloque «INICIO CON MAPA» al final de `compartido/inmersivo.css`. El mapa lo dibuja `compartido/mapa-niveles.js` con `unPais: true`. **Referencia de uso directo de las clases compartidas** (sin CSS copiado al HTML): **Agua** (`agua/index-agua.html`, `juego-agua.js`); un juego nuevo parte de ahí.
+Referencia: **Puzle deslizante** (`5deslizante/index-5deslizante.html`, `juego-5deslizante.js`). Se aplica **cuando se pide** («pon el inicio con mapa», «inicio estilo Deslizante») a juegos **por niveles con el mapa solo de países** (sección A-bis). Estilos compartidos: bloque «INICIO CON MAPA» al final de `compartido/inmersivo.css`. El mapa lo dibuja `compartido/mapa-niveles.js` con `unPais: true`. **Desde el 27 nov 2026 este inicio ya NO tiene pantalla de inicio** (13.1 y 13.2): la referencia del flujo nuevo es **Buscaminas** (`buscaminas/index-buscaminas.html`, `juego-buscaminas.js`); Puzle deslizante y Agua se migran después. **Referencia de uso directo de las clases compartidas** (sin CSS copiado al HTML): **Agua** (`agua/index-agua.html`, `juego-agua.js`); un juego nuevo parte de ahí.
 
 ### 13.1 Flujo de pantallas
 
 ```
 Abrir el juego (o F5)
-  └─ Pantalla de inicio  (se ve UNA sola vez; nada vuelve a ella)
-        ├─ ▶ Jugar     → el nivel que toca (si no hay ninguno pasado: abre el mapa en el nivel 1)
-        ├─ ♾️ Modo libre → pantalla de Modo libre (7.2)  → partida libre
-        ├─ 🗺️ Mapa      → MAPA (menú principal)
-        └─ ⚙️ Ajustes    → ventana de Ajustes (13.8)
-
-MAPA = menú principal del juego (vista del país donde va el jugador)
-  ├─ ▶ Continuar · Nivel N   (en el centro del país)  → nivel
-  ├─ ♾️ Modo libre            (botón extra del mapa)   → Modo libre
-  ├─ 🗺️ Mapa                  → el mundo con solo los países abiertos → tocar un país → sus 20 niveles
-  └─ 🗂️ Niveles               → los 20 niveles del país
+  └─ MAPA = lo primero que se ve y el único menú principal (vista del país donde va el jugador; México si es nuevo)
+        ├─ ▶ Jugar / ▶ Continuar · Nivel N   (en el centro del país)  → nivel
+        ├─ ♾️ Modo libre            (botón extra, arriba del mapa)   → pantalla de Modo libre (7.2)  → partida libre
+        ├─ 🌍 Mapa                  → el mundo con solo los países abiertos → tocar un país → sus 20 niveles
+        ├─ 🗂️ Niveles               → los 20 niveles del país
+        ├─ ℹ️ Info                  → «Cómo se juega»
+        └─ ⚙️ Ajustes (esquina de arriba a la izquierda, solo en esta vista) → ventana de Ajustes (13.8)
 Niveles → partida → ganar → celebración de estrellas (13.5) → mapa con el agua subiendo
 ```
 
-- **«inicio» siempre significa «abrir el mapa»**: el ☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa, nunca a la pantalla de inicio.
-- No hay capa «Comenzar» ni menú principal aparte: **el mapa es el menú principal**.
+- **No hay pantalla de inicio, ni capa «Comenzar», ni menú principal aparte: el mapa es lo primero que se ve y el único menú principal.** El ☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa.
+- El juego arranca con `irA("mapa")` (sin número de nivel): el mapa abre solo en el país del jugador según `progreso()`. Sin niveles pasados es México y el botón del centro dice «▶ Jugar» (`etiquetaContinuar`); después, «▶ Continuar».
 
-### 13.2 Pantalla de inicio
+### 13.2 Primera pantalla = el mapa (ya no hay pantalla de inicio, 27 nov 2026)
 
-Va sobre la madera, sin velo y sin título (`<div class="pant-menu" id="pantalla-inicio">` con una columna `.ini-menu` dentro). Los cuatro botones llevan `b3d txt` + su color + su clase de tamaño: `ini-libre`, `ini-jugar`, `ini-mapa` e `ini-ajustes` (los tamaños de la tabla salen de esas clases, el juego no los repite). De arriba abajo, siempre en este orden y con estos tamaños:
-
-| # | Botón | Clase de color | Alto | Letra |
-|---|---|---|---|---|
-| 1 | **♾️ Modo libre** | `b-morado` | 56 | 20 |
-| 2 | **▶ Jugar** | `b-verde` | **112** (el doble) | 30 |
-| 3 | **🗺️ Mapa** | `b-azul` | 56 | 20 |
-| 4 | **⚙️ Ajustes** | `b-cielo` | 44 | 16 |
-
-- Columna de `min(300px, 86vw)`, separación de 12 px, botones `b3d txt` de ancho completo y esquinas de 18 px, icono a la izquierda del texto.
-- En celular horizontal bajo (`max-height: 560px`): 44 · 88 · 44 · 40 px y letras de 17 · 26 · 17 · 15 px.
-- **Jugar** abre el nivel que toca; mientras no se haya pasado ninguno, abre el mapa en el nivel 1. En el centro del país del mapa, ese mismo botón dice «▶ Jugar» hasta pasar el primer nivel y «▶ Continuar» después (`etiquetaContinuar`).
-- **Sin ☰ en esta pantalla.** Lo demás de las esquinas (🎮, 👤, ⛶) sí se ve.
+- **No se crea** `<div class="pant-menu" id="pantalla-inicio">`, ni la columna `.ini-menu`, ni los botones `btn-inicio-*`. Al cargar, `irA("mapa")`. Se ve el país, sin otra pantalla antes.
+- Los botones de **arriba del mapa** los pone `compartido/mapa-niveles.js` (`.m-acciones`): **🌍 Mapa**, **🗂️ Niveles**, los de `botonesExtra` (aquí **♾️ Modo libre**, `b-morado`) e **ℹ️ Info** (`alInfo`). **«▶ Jugar» / «▶ Continuar»** va en el centro del país. Sus tamaños y colores son los del módulo del mapa: el juego no los redefine.
+- **⚙️ Ajustes** ya no es un botón de pantalla: va en la esquina de arriba a la izquierda, en el lugar del ☰ (13.3), y dentro de los menús de pausa (13.6 y 13.7).
+- Las clases `.pant-menu`, `.modo-grupo`, `.modo-fila`, `.dif-fila`… del bloque «INICIO CON MAPA» de `compartido/inmersivo.css` **siguen en uso** (pantalla del Modo libre, 13.7). Las de la pantalla de inicio (`.ini-menu`, `.ini-libre`, `.ini-jugar`, `.ini-mapa`, `.ini-ajustes`) **ya no las usa ningún juego nuevo**: se borran de `inmersivo.css` cuando Puzle deslizante y Agua se hayan migrado.
 
 ### 13.3 Botones fijos en esta variante (⚠️ difiere de las secciones 1 y 7)
 
@@ -339,20 +326,30 @@ Va sobre la madera, sin velo y sin título (`<div class="pant-menu" id="pantalla
 |---|---|---|
 | **🎮 Portal de Juegos** | **Cuadrado 40 × 40, solo icono**, `b3d chico b-azuloscuro`; el texto va en `title` y `aria-label` («Juegos: volver al portal») | Alargado con texto |
 | **☰** | **Cuadrado 40 × 40, solo icono**, `b3d chico b-verdeclaro`; el texto («Atrás», «Pausa», «Volver al menú principal») va en `title` y `aria-label` | Alargado, `b-cielo`, «Pausa/Atrás» |
+| **⚙️ Ajustes** | **Cuadrado 40 × 40, solo icono**, `b3d chico b-cielo`, `id="btn-ajustes"`, `title` y `aria-label` «Ajustes». Va en la `<nav class="nav-juego cuadrada">`, **después del ☰**, y solo se ve cuando el ☰ está oculto | No existe |
 | **Capa «▶ Comenzar»** | **No existe** | Obligatoria |
 
 Se marca la `<nav>` con la clase `cuadrada` (`<nav class="nav-juego cuadrada">`) para el icono de 20 px.
 
 **Cuándo se ve el ☰** (siempre rotulado para lectores de pantalla):
 
-| Pantalla | ☰ | Al tocarlo |
-|---|---|---|
-| Pantalla de inicio | **oculto** | — |
-| Mapa, vista principal (país) | **oculto** | — |
-| Mapa, vistas internas (🗺️ Mapa, 🗂️ Niveles) | «Atrás» | vuelve a la vista del país |
-| Pantalla de opciones del Modo libre | «Volver al menú principal» | abre el mapa |
-| Partida de un nivel | «Volver al menú principal» | abre la ventana «¿Salir?» (13.6) |
-| Partida de Modo libre | «Pausa» | abre la pausa del Modo libre (13.7) |
+| Pantalla | ☰ | ⚙️ | Al tocar el ☰ |
+|---|---|---|---|
+| Mapa, vista principal (país) — **lo primero que se ve** | **oculto** | **visible** | — |
+| Mapa, vistas internas (🌍 Mapa, 🗂️ Niveles) | «Atrás» | oculto | vuelve a la vista del país |
+| Pantalla de opciones del Modo libre | «Volver al menú principal» | oculto | abre el mapa |
+| Partida de un nivel | «Volver al menú principal» | oculto (va dentro de «¿Salir?») | abre la ventana «¿Salir?» (13.6) |
+| Partida de Modo libre | «Pausa» | oculto (va dentro de la pausa) | abre la pausa del Modo libre (13.7) |
+
+**⚙️ y ☰ nunca se ven a la vez: ⚙️ ocupa el lugar del ☰ mientras el ☰ está oculto** (la `.nav-juego` los apila debajo de 🎮, así que siempre hay dos botones, nunca tres). Se resuelve en `pintarBotonMenu()`:
+
+```js
+const sinMenu = mapa.abierto() && mapaEnPrincipal;   // vista principal del mapa
+btnMenu.hidden = sinMenu;
+$("btn-ajustes").hidden = !sinMenu;
+```
+
+Consecuencia: en las vistas internas del mapa y en las opciones del Modo libre no hay botón de Ajustes (un paso atrás lleva a la vista principal, donde sí está).
 
 Esc abre y cierra las ventanas de pausa/«¿Salir?» y, dentro del mapa, sube un paso (como el ☰ «Atrás»). **🎮 se oculta** cuando el juego corre como app instalada sola (13.9).
 
@@ -397,7 +394,7 @@ Al pasar un nivel las estrellas ganadas salen del centro **una tras otra**, vuel
 - **Arriba al centro** (`.barra-nivel`): el **chip de monedas** (`chip chip-monedas`, a la izquierda de todo), **🗺️** (`b3d b-azul`, 50 px) y, pegado a él, el **botón verde con el nombre del nivel** (`b3d txt b-verde`: «Nivel 3»; en Modo libre «♾️ Modo libre 😐»; **sin el tamaño**). En celular vertical (< 640 px) baja 52 px para no chocar con 🎮 y la sesión; en horizontal bajo pasa a una columna a la izquierda.
 - **Justo debajo**, tres cuadros azules (`.cuadros-datos`): **Movimientos · Tiempo · Mejor tiempo**, cada uno un poco más oscuro que el anterior. (Otro juego cambia los rótulos pero conserva la forma y los tres tonos.)
 - **El tablero va centrado en la ventana** y en celular vertical ocupa todo el ancho (`--S`). Debajo: título corto («4×4»), estrellas y avisos. **No hay botón 🔄**: se reinicia saliendo y entrando, o con «Repetir» al ganar.
-- **Tocar el botón verde o el 🗺️ abre «¿Salir?»** (`crearMenuPausa`): **▶ Seguir jugando** (verde) y **🚪 Salir al mapa** (rojo, ayuda «Se pierde lo avanzado en este tablero.»). Mientras está abierta el cronómetro y los toques se detienen; Esc la abre y la cierra. Salir **no guarda** lo avanzado en esa partida.
+- **Tocar el botón verde o el 🗺️ abre «¿Salir?»** (`crearMenuPausa`): **▶ Seguir jugando** (verde), **⚙️ Ajustes** (`b-cielo`, con `extras` de `crearMenuPausa`) y **🚪 Salir al mapa** (rojo, ayuda «Se pierde lo avanzado en este tablero.»). Al elegir Ajustes la pausa **no se suelta** (el cronómetro sigue detenido y el tablero oculto) y al cerrarlos vuelve la ventana (`abrirAjustes({ alCerrar })`); por eso `congelar()` ignora la llamada si ya está congelado (`if (estado !== "jugando" || pausadoEn) return;`), o se perdería el momento en que empezó la pausa. Mientras está abierta el cronómetro y los toques se detienen; Esc la abre y la cierra. Salir **no guarda** lo avanzado en esa partida.
 - El cronómetro arranca con el **primer movimiento**. Se guardan dos récords independientes: mejor tiempo y menos movimientos.
 - El fin de nivel (ventana de victoria) cubre el tablero con sus datos y premios y los botones «Siguiente nivel», «Repetir» y «Mapa». ⚠️ Es una ventana **dentro** del tablero, no la `.sobre-tablero` de la sección 6: al migrar otros juegos con este inicio se usa la de la sección 6.
 
@@ -409,12 +406,12 @@ Es la pantalla 7.2 con estos detalles (clases `.pant-menu`, `.modo-grupo`, `.mod
 2. Grupo **Dificultad**: **5 botones solo con emoji** de 52 px y letra de 28 px (😁 😬 😐 😡 😈; el elegido `b-oro on`, el resto `b-cielo`), y **debajo el nombre** de la elegida.
 3. Grupo **Tablero** (o la opción principal del juego) y, si el juego esconde medidas grandes, «➕ Mostrar más tableros» (`b-azul`).
 4. La nota de lo que cambia la dificultad, el «🏆 Récord» de la combinación y, al final, una fila con **▶ Jugar** (`b-verde grande`) y **💾 Partidas guardadas N** (`b-azul grande`; hasta 20 partidas en el dispositivo, clave `_v1` para que entre en la copia de `almacen.js`).
-5. **Pausa del Modo libre** (☰ «Pausa» o el botón verde): ▶ Seguir jugando · **💾 Guardar partida** (`b-oro`, con la ayuda «N de 20 partidas guardadas») · 🚪 Salir a elegir tablero.
+5. **Pausa del Modo libre** (☰ «Pausa» o el botón verde): ▶ Seguir jugando · **💾 Guardar partida** (`b-oro`, con la ayuda «N de 20 partidas guardadas») · **⚙️ Ajustes** (`b-cielo`, igual que en «¿Salir?», 13.6) · 🚪 Salir a elegir tablero.
 6. Al terminar un tablero: «Otro tablero» (`b-verde`) y «⚙️ Cambiar tablero» (`b-cielo`). **Sin monedas ni puntos de portal** (7.2).
 
 ### 13.8 ⚙️ Ajustes
 
-Ventana con el estilo de la pausa (`.pausa-fondo` + `.pausa-panel.aj-panel`, título «⚙️ Ajustes»; **no usa `confirm()`**). Se abre solo desde la pantalla de inicio. Se cierra con el botón **Cerrar**, con Esc o tocando fuera; el foco empieza en el primer botón y vuelve al ☰/⚙️ al cerrar. Contenido, en este orden:
+Ventana con el estilo de la pausa (`.pausa-fondo` + `.pausa-panel.aj-panel`, título «⚙️ Ajustes»; **no usa `confirm()`**). Se abre con el **⚙️ de la esquina** (vista principal del mapa) o desde **☰ → ⚙️ Ajustes** dentro de una partida (13.3); `abrirAjustes({ alCerrar } = {})` acepta una función que se llama al cerrar (así la pausa vuelve a abrirse). Se cierra con el botón **Cerrar**, con Esc o tocando fuera; el foco empieza en el primer botón y vuelve al ☰/⚙️ al cerrar. Contenido, en este orden:
 
 1. **📲 Instalar solo este juego** (`b-azulmarino`): solo si el juego NO corre ya como app instalada (13.9). El resultado se escribe en una nota de la misma ventana (`.aj-nota`).
 2. **🗑️ Borrar todo el historial y reiniciar** (`b-rojo`): **solo durante las pruebas**, controlado por una constante (`MOSTRAR_BORRAR_HISTORIAL`) que **debe quedar en `false` antes de publicar un juego nuevo**. Pide confirmar tocando dos veces (el texto cambia a «¿Seguro? Toca otra vez para borrar TODO» durante 5 s), borra este dispositivo y la cuenta y recarga.
@@ -436,13 +433,13 @@ Cada juego con este inicio puede ofrecer su propia app instalable, separada del 
 Se revisa en este orden (si algo no coincide con `compartido/inmersivo.css`, manda el CSS):
 
 1. **Madera clara y oscura** (sección 2) y canvas transparentes.
-2. **Navegación 13.3**: 🎮 y ☰ cuadrados con solo icono, ☰ con el comportamiento de la tabla (oculto en inicio y en la vista principal del mapa), `hud-der columna` con `chip chip-sesion` y `chip chip-monedas`, ⛶ abajo a la derecha. Todo con las clases de `inmersivo.css`: no se redefine ninguna en el HTML del juego.
-3. **Pantalla de inicio 13.2**: los cuatro botones, en su orden, tamaños y colores; se ve una sola vez.
+2. **Navegación 13.3**: 🎮, ☰ y **⚙️** cuadrados con solo icono, ☰ con el comportamiento de la tabla (oculto en la vista principal del mapa, donde **⚙️ se ve en su lugar**; nunca los dos a la vez), `hud-der columna` con `chip chip-sesion` y `chip chip-monedas`, ⛶ abajo a la derecha. Todo con las clases de `inmersivo.css`: no se redefine ninguna en el HTML del juego.
+3. **Primera pantalla 13.2**: el juego **abre directo en el mapa** del país del jugador (México si es nuevo), con «▶ Jugar»/«▶ Continuar» en el centro y 🌍 Mapa, 🗂️ Niveles, ♾️ Modo libre e ℹ️ Info arriba. **No existe `#pantalla-inicio`.**
 4. **Mapa 13.4**: `crearEtapas({ porEtapa: 20, soloPaises: true })` + `montarMapa({ unPais: true, columnas: 4, … })`; probar que sin sesión, con sesión y con progreso de la nube se ve el país correcto, que el mundo solo dibuja países abiertos y que «Continuar» queda dentro del país.
 5. **Dentro del nivel 13.6**: barra 🗺️ + nombre, tres cuadros de datos, tablero centrado, «¿Salir?» y Esc.
 6. **Modo libre 13.7** y su pausa; récord por combinación; clave `_v1`.
-7. **Ajustes 13.8** con los botones en su orden y `MOSTRAR_BORRAR_HISTORIAL = false` si el juego ya se publica.
+7. **Ajustes 13.8** (se abren con el ⚙️ de la esquina y desde las pausas con `extras`) con los botones en su orden y `MOSTRAR_BORRAR_HISTORIAL = false` si el juego ya se publica.
 8. **Registro** (sección 5): `juegos.js`, `sw.js` (contornos, posiciones y banderas incluidos), README del juego y del portal.
 9. **Probado en celular real**: vertical y horizontal, tablero grande, celebración, instalar (si aplica).
 
-Al migrar un juego que ya tenía menú propio **se conserva su lógica y su progreso** (claves de `localStorage`, `conectar()`, puntos pendientes): solo cambia la pantalla de inicio y el mapa. Se anota en su README qué se cambió y se sube `VERSION` en `sw.js`.
+Al migrar un juego que ya tenía menú propio **se conserva su lógica y su progreso** (claves de `localStorage`, `conectar()`, puntos pendientes): solo cambian el arranque (directo al mapa) y el mapa. Se anota en su README qué se cambió y se sube `VERSION` en `sw.js`.
