@@ -1,26 +1,31 @@
-// Ruta: 2048/juego-2048.js
-// El clásico 2048: desliza para juntar números iguales. Tablero de 4×4 hasta 8×8, deshacer,
-// mejor puntaje por tamaño y la partida se guarda sola en el navegador.
+// PROYECTO: 2048 (portal Juegos) · Ruta: 2048/juego-2048.js
+// El clásico 2048: desliza para juntar números iguales. Tableros de 3×3 a 15×15, deshacer, mejor puntaje por tamaño y la partida se guarda sola.
+// Inicio con mapa SIN pantalla de inicio (ESTANDARES-juegos.md, sección 13; referencia: Buscaminas): al abrir se ve el MAPA del país donde va el jugador,
+// con ♾️ Modo libre (elegir tablero) e ℹ️ Info arriba; ⚙️ Ajustes en la esquina de arriba a la izquierda, en el lugar del ☰ mientras el ☰ está oculto.
+// Los NIVELES todavía no están creados: niveles-2048.js solo sortea el TAMAÑO del tablero de cada uno de los 3 900 (195 países × 20).
 // Ajustes rápidos aquí arriba:
 import { encolarPuntos } from "../compartido/cola-puntos.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
-import { crearEtapas } from "../compartido/etapas-mapa.js";   // 32 estados + 194 países, 100 niveles cada uno = 22 600
+import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";     // mapa de niveles estándar (con agua que sube)
+import { configMapa, POR_ETAPA, TOTAL_NIVELES } from "./niveles-2048.js";
 
-const TAMANOS = [4, 5, 6, 7, 8];
+const TAMANOS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];   // tableros del Modo libre (los niveles usan de 3×3 a 15×15, ver niveles-2048.js)
+const TAM_VISIBLES = 8;       // el Modo libre muestra hasta este tamaño; el resto sale con «➕ Mostrar más tableros»
 const META = 2048;            // al crear este número aparece el aviso de victoria (puedes seguir jugando)
+const META_POR_TAM = { 3: 256 };   // en el 3×3 el 2048 es imposible (lo más alto que se logra ronda 256–512): ahí la meta es otra
 const PROB_4 = 0.1;           // probabilidad de que salga un 4 en vez de un 2
 const MAX_DESHACER = 30;
 const MS_DESLIZA = 150;       // lo que tarda una ficha en deslizarse a su lugar (también lo usa el CSS, por --desliza)
 const PUNTOS_POR_PERFIL = 25; // al perfil se envía 1 punto por cada 25 del juego (jugador.js limita a 1000 por envío)
 const ID_JUEGO = "2048";
-const COLOR_TAM = { 4: "b-verde", 5: "b-azul", 6: "b-morado", 7: "b-oro", 8: "b-rojo" }; // color del botón de cada tamaño
 
 const $ = (id) => document.getElementById(id);
 const tablero = $("tablero");
 document.documentElement.style.setProperty("--desliza", MS_DESLIZA + "ms");
 
-let N = 4, celda = 80, hueco = 10;
+let N = 4, celda = 80, hueco = 10, meta = META;
+const metaDe = (n) => META_POR_TAM[n] || META;
 let fichas = [], puntos = 0, mejor = 0, historial = [];
 let ganoMostrado = false, terminado = false, enviados = 0, idFicha = 0;
 
@@ -40,21 +45,23 @@ try { const t = parseInt(localStorage.getItem("2048-tam")); if (TAMANOS.includes
 
 // ----- Colores: de cian a rosa según el número; el 2048 es dorado -----
 function colorDe(v) {
-  const k = Math.log2(v);
-  if (v === META) return ["#ffcc33", "#3a2a00"];
-  if (v > META) return ["hsl(" + Math.max(20, 48 - (k - 11) * 6) + ",95%," + Math.min(80, 60 + (k - 11) * 3) + "%)", "#2a1d00"];
+  const k = Math.log2(v), k0 = Math.log2(meta);
+  if (v === meta) return ["#ffcc33", "#3a2a00"];
+  if (v > meta) return ["hsl(" + Math.max(20, 48 - (k - k0) * 6) + ",95%," + Math.min(80, 60 + (k - k0) * 3) + "%)", "#2a1d00"];
   return ["hsl(" + (196 + (k - 1) * 12) + ",68%," + (k < 3 ? 46 : 44) + "%)", "#fff"];
 }
 
 // ----- Tamaño del tablero (se ajusta a la pantalla) -----
-const apaisado = matchMedia("(orientation: landscape) and (max-height: 520px)"); // mismo corte que el CSS de la página
+const zona = $("juego");
 function ajustar() {
-  // En horizontal el tablero va al lado de los controles: se descuenta su columna (280), el hueco (22) y la zona de 🎮 Juegos / ☰ (130)
-  const lado = apaisado.matches
-    ? Math.max(140, Math.min(innerHeight - 24, innerWidth - 450, 520))
-    : Math.max(220, Math.min(innerWidth - 24, innerHeight - 360, 520));
-  document.documentElement.style.setProperty("--ancho", lado + "px");
-  hueco = Math.max(6, Math.round(lado * (N > 4 ? 0.02 : 0.03)));
+  if (zona.hidden) return;   // al mostrar la partida el ResizeObserver lo vuelve a llamar
+  // Espacio REAL de la zona de juego (ya descontado el relleno del CSS, que deja libres la barra del nivel, los cuadros y los botones)
+  const cs = getComputedStyle(zona);
+  const ancho = zona.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const alto = zona.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const lado = Math.max(120, Math.floor(Math.min(ancho, alto, 520)));
+  // Huecos entre fichas: más finos cuanto más grande el tablero (en un 15×15 con huecos de 7 px las fichas quedarían de 16 px)
+  hueco = Math.max(N > 8 ? 2 : 6, Math.round(lado * (N <= 4 ? 0.03 : N <= 8 ? 0.02 : 0.008)));
   celda = (lado - hueco * (N + 1)) / N;
   tablero.style.width = tablero.style.height = lado + "px";
   tablero.querySelectorAll(".celda").forEach((c) => {
@@ -107,7 +114,7 @@ function nuevaFicha() {
 
 // ----- Movimiento: 0 arriba, 1 derecha, 2 abajo, 3 izquierda -----
 function mover(dir) {
-  if (pantalla !== "juego" || esperando || pausa.abierto() || terminado || !$("velo").hidden) return false;
+  if (pantalla !== "juego" || ajustesAbierto || pausa.abierto() || terminado || !$("velo").hidden) return false;
   const rejilla = Array.from({ length: N }, () => Array(N).fill(null));
   for (const t of fichas) rejilla[t.r][t.c] = t;
   const antes = instantanea();
@@ -167,9 +174,9 @@ function sinMovimientos() {
 }
 
 function revisar() {
-  if (!ganoMostrado && fichas.some((t) => t.v >= META)) {
+  if (!ganoMostrado && fichas.some((t) => t.v >= meta)) {
     ganoMostrado = true; guardar();
-    velo("🏆 ¡Llegaste a " + META + "!", "Puedes seguir jugando para conseguir un número aún mayor.", [["Seguir jugando", cerrarVelo, true], ["Nueva partida", nueva]]);
+    velo("🏆 ¡Llegaste a " + meta + "!", "Puedes seguir jugando para conseguir un número aún mayor.", [["Seguir jugando", cerrarVelo, true], ["Nueva partida", nueva]]);
     enviar();
   } else if (sinMovimientos()) {
     terminado = true; guardar();
@@ -182,6 +189,7 @@ function revisar() {
 function marcador() {
   if (puntos > mejor) { mejor = puntos; mejores[N] = mejor; guardarMejores(); }
   $("pts").textContent = puntos; $("mejor").textContent = mejor;
+  $("mayor").textContent = fichas.length ? Math.max(...fichas.map((t) => t.v)) : 0;
   $("deshacer").disabled = historial.length === 0;
 }
 const instantanea = () => ({ f: fichas.map((t) => ({ v: t.v, r: t.r, c: t.c })), p: puntos });
@@ -234,13 +242,9 @@ function nueva() {
   nuevaFicha(); nuevaFicha();
   marcador(); guardar();
 }
-function cambiarTamano(n) {
-  enviar();
-  N = n;
-  try { localStorage.setItem("2048-tam", String(n)); } catch (e) {}
-  mostrar("juego"); cargarTamano();
-}
 function cargarTamano() {
+  meta = metaDe(N);
+  pintarNombre("♾️ Modo libre " + N + "×" + N);
   cerrarVelo(); construirTablero();
   mejor = mejores[N] || 0;
   let s = null;
@@ -252,48 +256,174 @@ function cargarTamano() {
     if (terminado) revisar();
   } else nueva();
 }
-// ----- Pantallas: menú principal → elegir tablero → partida (ESTANDARES-juegos.md, secciones 1 y 7) -----
-let pantalla = "juego";
-let esperando = false;   // true mientras la capa «Comenzar» cubre la partida
-function mostrar(p) {   // p = «juego» | «tamanos» (Modo libre) | «niveles» (el mapa)
+// ----- Pantallas (ESTANDARES-juegos.md, sección 13): el MAPA es lo primero que se ve → ♾️ Modo libre (elegir tablero) → partida -----
+let pantalla = "mapa";            // "mapa" (al abrir) | "libre" | "juego"
+let mapaEnPrincipal = true;       // ¿el mapa está en su vista principal (la del país)? Ahí el ☰ no se ve: el mapa ES el menú principal
+let ajustesAbierto = false;
+let tamLibre = N, verMas = false;
+const btnMenu = $("btn-menu");
+
+function pintarNombre(texto) { $("nombre-nivel").textContent = texto; $("barra-juego").setAttribute("aria-label", texto); }
+function irA(p) {
   pantalla = p;
-  if (p !== "juego") esperando = false;
-  $("comenzar").hidden = !esperando;
-  $("pantalla-tamanos").hidden = p !== "tamanos";
-  $("juego").hidden = p !== "juego";
-  if (p === "niveles") mapa.abrir(progresoNiveles().max); else if (mapa.abierto()) mapa.cerrar();
-  $("btn-menu").hidden = false;
-  $("txt-menu").textContent = $("btn-menu").title = p === "juego" ? "Pausa" : "Atrás";
-  try { document.querySelector(esperando ? "#btn-comenzar" : p === "juego" ? "#deshacer" : p === "tamanos" ? "#pantalla-tamanos .b3d" : "#btn-menu").focus({ preventScroll: true }); } catch (e) {}
+  const jugando = p === "juego";
+  $("pantalla-libre").hidden = p !== "libre";
+  zona.hidden = $("controles").hidden = $("barra-nivel").hidden = $("cuadros").hidden = !jugando;
+  if (p === "mapa") mapa.abrir(); else if (mapa.abierto()) mapa.cerrar();
+  if (p === "libre") { tamLibre = N; if (N > TAM_VISIBLES) verMas = true; pintarLibre(); }
+  pintarBotonMenu();
+  if (jugando) ajustar();
 }
-// «Atrás» y «Menú principal»: no abren otra pantalla; vuelven a la partida con la capa «Comenzar»
-function volverAlInicio() { esperando = true; mostrar("juego"); }
+// ☰ (sección 13.3): oculto en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Pausa» en una partida; «Volver al menú principal» en las opciones del Modo libre.
+// ⚙️ Ajustes ocupa el lugar del ☰ cuando el ☰ está oculto (así nunca se ven los dos a la vez).
+function pintarBotonMenu() {
+  const enMapa = mapa.abierto();
+  const sinMenu = enMapa && mapaEnPrincipal;
+  btnMenu.hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
+  const texto = enMapa ? "Atrás" : pantalla === "juego" ? "Pausa" : "Volver al menú principal";
+  btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
+}
+function jugarLibre(n) {
+  enviar();
+  N = n; tamLibre = n;
+  try { localStorage.setItem("2048-tam", String(n)); } catch (e) {}
+  irA("juego"); cargarTamano();
+}
+
+// ----- Modo libre (sección 13.7): elegir el tablero -----
+function pintarLibre() {
+  const tf = $("tam-fila");
+  tf.replaceChildren();
+  for (const n of TAMANOS) {
+    if (n > TAM_VISIBLES && !verMas) break;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "b3d txt " + (n === tamLibre ? "b-oro on" : "b-cielo");
+    b.textContent = n + "×" + n;
+    b.setAttribute("aria-pressed", String(n === tamLibre));
+    b.addEventListener("click", () => { tamLibre = n; pintarLibre(); });
+    tf.appendChild(b);
+  }
+  const mas = document.createElement("button");
+  mas.type = "button"; mas.className = "b3d txt b-azul";
+  mas.textContent = verMas ? "➖ Menos tableros" : "➕ Mostrar más tableros";
+  mas.addEventListener("click", () => { verMas = !verMas; if (!verMas && tamLibre > TAM_VISIBLES) tamLibre = TAM_VISIBLES; pintarLibre(); });
+  tf.appendChild(mas);
+  $("nota-libre").textContent = "Meta: llegar al " + metaDe(tamLibre) + ". Tu partida de cada tamaño se guarda sola en este dispositivo.";
+  const r = mejores[tamLibre];
+  $("libre-record").textContent = r ? `🏆 Récord ${tamLibre}×${tamLibre}: ${r} puntos` : `🏆 Aún sin jugar el ${tamLibre}×${tamLibre}`;
+}
+$("btn-libre-jugar").addEventListener("click", () => jugarLibre(tamLibre));
+
+// ----- Ventana «Cómo se juega» (usa los estilos de la ventana de pausa) -----
+function mostrarInfo() {
+  const f = document.createElement("div");
+  f.className = "pausa-fondo";
+  f.setAttribute("role", "dialog"); f.setAttribute("aria-modal", "true"); f.setAttribute("aria-label", "Cómo se juega");
+  const p = document.createElement("div");
+  p.className = "pausa-panel";
+  const t = document.createElement("h2"); t.textContent = "ℹ️ Cómo se juega";
+  p.appendChild(t);
+  for (const x of [
+    "Desliza el dedo (o usa las flechas / WASD) para mover todas las fichas hacia un lado.",
+    "Cuando dos fichas con el mismo número chocan, se juntan en una con la suma.",
+    "Llega a la ficha 2048 (en el tablero de 3×3, a la de 256). Después puedes seguir jugando para conseguir una más alta.",
+    "↶ Deshacer vuelve atrás hasta " + MAX_DESHACER + " movimientos. 🔄 empieza una partida nueva.",
+    "Los niveles del mapa todavía no están creados: por ahora se juega en ♾️ Modo libre, donde eliges el tamaño del tablero.",
+  ]) {
+    const q = document.createElement("p");
+    q.textContent = x;
+    q.style.cssText = "margin:8px 0;font-size:.9rem;line-height:1.35;text-align:left";
+    p.appendChild(q);
+  }
+  const lista = document.createElement("div"); lista.className = "pausa-opciones"; lista.style.marginTop = "12px";
+  const ok = document.createElement("button"); ok.type = "button"; ok.className = "b3d txt b-verde";
+  const oi = document.createElement("span"); oi.className = "b-ico"; oi.textContent = "👍";
+  const ot = document.createElement("span"); ot.textContent = "Entendido";
+  ok.append(oi, ot);
+  lista.appendChild(ok); p.appendChild(lista); f.appendChild(p);
+  document.body.appendChild(f);
+  const esc = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); cerrar(); } };
+  function cerrar() { removeEventListener("keydown", esc, true); f.remove(); }
+  addEventListener("keydown", esc, true); // en captura: así Esc solo cierra la ventana y no también el mapa
+  f.addEventListener("click", (e) => { if (e.target === f) cerrar(); });
+  ok.addEventListener("click", cerrar);
+  ok.focus();
+}
+
+// Esc en la pantalla del Modo libre = volver al mapa (en el mapa lo maneja el propio mapa; en una partida, el menú de pausa)
+addEventListener("keydown", (e) => { if (e.key === "Escape" && pantalla === "libre" && !ajustesAbierto) { e.preventDefault(); irA("mapa"); } });
+
+// ----- ⚙️ Ajustes (sección 13.8): desde el ⚙️ de la esquina (vista principal del mapa) o desde ☰ → Ajustes dentro de una partida -----
+// Abierto desde la pausa, al cerrar Ajustes vuelve la ventana de pausa (alCerrar). Lleva el cambio de madera clara/oscura (el botón flotante 🌙/☀️ está oculto
+// con data-madera-boton="oculto"). Todavía no lleva «Instalar solo este juego» ni «Copia de seguridad».
+function abrirAjustes({ alCerrar } = {}) {
+  if (ajustesAbierto) return;
+  ajustesAbierto = true;
+  const foco = document.activeElement;
+  const el = (tag, clase, texto) => { const x = document.createElement(tag); if (clase) x.className = clase; if (texto != null) x.textContent = texto; return x; };
+  const fondo = el("div", "pausa-fondo");
+  fondo.setAttribute("role", "dialog"); fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", "Ajustes");
+  const panel = el("div", "pausa-panel aj-panel");
+  const lista = el("div", "pausa-opciones");
+  const tecla = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+  function cerrar() {
+    fondo.remove(); removeEventListener("keydown", tecla, true); ajustesAbierto = false;
+    try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+    if (alCerrar) alCerrar();
+  }
+  addEventListener("keydown", tecla, true);
+  fondo.addEventListener("click", (e) => { if (e.target === fondo) cerrar(); });
+  const boton = (icono, texto, clase, fn) => {
+    const b = el("button", "b3d txt " + clase); b.type = "button";
+    if (icono) b.append(el("span", "b-ico", icono));
+    b.append(el("span", "", texto));
+    b.addEventListener("click", fn);
+    lista.appendChild(b);
+    return b;
+  };
+  const oscura = () => document.documentElement.classList.contains("oscura");
+  const rotular = (b) => { b.firstChild.textContent = oscura() ? "☀️" : "🌙"; b.lastChild.textContent = oscura() ? "Madera clara" : "Madera oscura"; };
+  const bMadera = boton("", "", "b-oro", () => import("../compartido/fondo-madera.js").then((m) => { m.alternarMadera(); rotular(bMadera); }).catch(() => {}));
+  bMadera.insertBefore(el("span", "b-ico"), bMadera.firstChild);
+  rotular(bMadera);
+  boton("", "Cerrar", "b-cielo", () => cerrar());
+  panel.append(el("h2", "", "⚙️ Ajustes"), lista);
+  fondo.appendChild(panel);
+  document.body.appendChild(fondo);
+  try { lista.querySelector("button").focus({ preventScroll: true }); } catch (e) {}
+}
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());   // ⚙️ de la esquina (solo se ve en la vista principal del mapa)
+
+// ----- Pausa de la partida (sección 13.7): ☰ «Pausa» y el botón verde del nombre. 2048 no tiene reloj, así que no hay nada que congelar -----
 const pausa = crearMenuPausa({
-  puedeAbrir: () => pantalla === "juego" && $("velo").hidden,
-  // Ajustes: desde aquí se entra al Modo libre (elegir medidas del tablero) y a los Niveles
-  extras: () => [
-    { icono: "♾️", texto: "Modo libre", clase: "b-morado", ayuda: "Eliges las medidas del tablero. Tu partida queda guardada.", alElegir: () => { enviar(); mostrar("tamanos"); } },
-    { icono: "📋", texto: "Niveles", clase: "b-azul", ayuda: "Lista de niveles. Tu partida queda guardada.", alElegir: () => { enviar(); mostrar("niveles"); } },
-  ],
+  titulo: "Pausa",
+  textoContinuar: "Seguir jugando",
+  textoSalir: "Salir a elegir tablero",
   ayudaSalir: "Tu partida queda guardada en este dispositivo.",
-  alSalir: () => { enviar(); volverAlInicio(); },
+  puedeAbrir: () => pantalla === "juego" && $("velo").hidden && !ajustesAbierto,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausa.abrir() }) }],   // el ☰ está a la vista: Ajustes va aquí dentro
+  alSalir: () => { enviar(); irA("libre"); },
 });
-$("btn-menu").addEventListener("click", () => { if (pantalla === "juego") pausa.abrir(); else volverAlInicio(); });
-$("btn-comenzar").addEventListener("click", () => { esperando = false; $("comenzar").hidden = true; try { $("deshacer").focus({ preventScroll: true }); } catch (e) {} });
-for (const n of TAMANOS) {
-  const b = document.createElement("button");
-  b.className = "b3d txt grande " + COLOR_TAM[n]; b.type = "button"; b.textContent = n + "×" + n;
-  b.addEventListener("click", () => cambiarTamano(n));
-  $("tamanos").appendChild(b);
-}
+$("barra-juego").addEventListener("click", () => pausa.abrir());
+// ☰: dentro de una vista interna del mapa = «Atrás» · en una partida = Pausa · en las opciones del Modo libre = mapa
+btnMenu.addEventListener("click", () => {
+  if (mapa.abierto() && !mapa.esPrincipal()) mapa.principal();
+  else if (pantalla === "juego") pausa.abrir();
+  else irA("mapa");
+});
+
 $("nueva").addEventListener("click", () => (puntos > 0 && !terminado ? velo("¿Nueva partida?", "Se pierde la partida actual.", [["Sí, empezar", nueva, true], ["Seguir", cerrarVelo]]) : nueva()));
 $("deshacer").addEventListener("click", deshacer);
 
-// ----- Niveles (en construcción): el mapa estándar con los 22 600 niveles, listas de 5 columnas (filas de 5 en 5) -----
-// Para añadir los niveles: sube NIVELES_CREADOS, guarda el progreso real en progresoNiveles() y arma el tablero del nivel n en jugarNivel(n).
-const ETAPAS = crearEtapas({ porEtapa: 100 });   // ETAPAS.total = 22 600
+// ----- Niveles (en construcción): el mapa estándar de solo países, 195 × 20 = 3 900 niveles -----
+// niveles-2048.js ya sortea el TAMAÑO de cada uno (no hay metas ni fichas iniciales todavía). Para añadir los niveles: sube NIVELES_CREADOS, guarda el
+// progreso real en progresoNiveles() (un solo número «hecho», sección A-bis) y arma el tablero del nivel n en jugarNivel(n).
+const ETAPAS = crearEtapas({ porEtapa: POR_ETAPA, soloPaises: true });   // ETAPAS.total = 3 900
 const NIVELES_CREADOS = 0;
-const progresoNiveles = () => ({ max: 1, hecho: 0 });   // max = nivel más alto abierto · hecho = más alto terminado (aún sin guardar: no hay niveles)
+const hechoMax = () => 0;   // nivel más alto terminado (aún sin guardar: no hay niveles)
+const progresoNiveles = () => ({ hecho: hechoMax(), max: Math.min(TOTAL_NIVELES, hechoMax() + 1) });   // max = el nivel que toca jugar
 let avisoT = 0;
 function avisar(texto) {
   const a = $("aviso"); a.textContent = texto; a.hidden = false;
@@ -302,14 +432,20 @@ function avisar(texto) {
 function jugarNivel(n) {
   if (n > NIVELES_CREADOS) { avisar("🚧 Los niveles todavía no están creados"); return; }
 }
+const claseTam = (t) => (t <= 3 ? "b-verde" : t <= 6 ? "b-azul" : t <= 9 ? "b-morado" : t <= 12 ? "b-oro" : "b-rojo");   // color del botón según el tamaño del tablero
 const mapa = montarMapa({
   prefijo: "2048",   // claves del mapa: «2048-agua» y «2048-mundo-visto»
   etapas: ETAPAS,
-  columnas: 5,
+  unPais: true,                                    // se abre el país donde va el jugador; 🗺️ Mapa = el mundo con los países abiertos
+  columnas: 4,                                     // los 20 niveles de un país: 4 columnas × 5 filas
+  etiquetaContinuar: () => (hechoMax() === 0 ? "▶ Jugar" : "▶ Continuar"),
   progreso: progresoNiveles,
   jugarNivel,
-  infoNivel: (n) => (n > NIVELES_CREADOS ? { sub: "🚧", clase: "b-cielo", aria: "todavía no está creado" } : {}),
-  leyenda: "🚧 todavía no creado",
+  infoNivel: (n) => { const t = configMapa(n).tam; return { sub: t + "×" + t, clase: claseTam(t), aria: `tablero de ${t} por ${t}, todavía no está creado` }; },
+  leyenda: "🚧 Todavía no se pueden jugar: ya está sorteado el tamaño de cada tablero",
+  botonesExtra: [{ icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: () => irA("libre") }],
+  alInfo: mostrarInfo,
+  alCambiarVista: (esPrincipal) => { mapaEnPrincipal = esPrincipal; pintarBotonMenu(); },   // el ☰ se rotula según la vista
 });
 
 // ----- Controles: flechas/WASD y deslizar -----
@@ -328,12 +464,16 @@ addEventListener("pointerup", (e) => {
   mover(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0);
 });
 addEventListener("pointercancel", () => (p0 = null));
-addEventListener("resize", ajustar);
 document.addEventListener("visibilitychange", () => { if (document.hidden) enviar(); });
 
-// Arranque: directo a la partida (tablero de la última vez), con la capa «Comenzar». Las opciones están en ☰ Pausa (Modo libre · Niveles · Menú principal).
-esperando = true;
-mostrar("juego"); cargarTamano();
+// Arranque: lo primero que se ve es el MAPA (el país donde va el jugador; México si es nuevo), con «▶ Jugar» en el centro
+irA("mapa");
+new ResizeObserver(ajustar).observe(zona);   // cubre girar el celular, pantalla completa y cambios de ventana
+
+// ----- Sesión (opcional: si Firebase no carga, el juego igual funciona) -----
+import("../compartido/jugador.js").then(({ alCambiarSesion }) =>
+  alCambiarSesion((u) => { $("sesion").textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })
+).catch(() => {});
 
 // Sincroniza los mejores puntajes con la cuenta (se queda el mayor de cada tamaño). La partida en curso queda en este dispositivo.
 import("../compartido/progreso.js").then((m) => {
