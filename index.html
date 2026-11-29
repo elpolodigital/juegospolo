@@ -155,6 +155,38 @@
     .modal { width: min(100%, 460px); max-height: 85dvh; overflow-y: auto; padding: 18px; color: var(--texto); background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 16px; }
     .modal h2 { margin: 0 0 10px; font-size: 1.2rem; }
     .modal .btn { margin-top: 12px; }
+
+    /* ----- Botón «Descargar para celular» (logo del portal con la etiqueta sobre su borde inferior) ----- */
+    .tel-zona { display: flex; justify-content: center; padding: 8px 16px 30px; }
+    .btn-tel { position: relative; flex: none; width: clamp(104px, 30vw, 132px); height: clamp(104px, 30vw, 132px); padding: 0; cursor: pointer; background: none; border: 0; border-radius: 50%;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .07s, filter .15s; }
+    .btn-tel-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #0b0d3d; border: 4px solid var(--fondo);
+      box-shadow: 0 0 0 3px #2fc04a, 0 6px 0 #187a2b, 0 10px 14px rgba(0,0,0,.3); transition: box-shadow .07s; }
+    .btn-tel-txt { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 62%); white-space: nowrap; padding: 6px 14px; font-size: .82rem; font-weight: 800; line-height: 1.15; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35);
+      background: linear-gradient(180deg, #8ff08a, #2fc04a 60%, #187a2b 160%); border: 2px solid #187a2b; border-radius: 999px; box-shadow: 0 3px 0 #187a2b, 0 5px 8px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.55); }
+    .btn-tel:hover { filter: brightness(1.06); }
+    .btn-tel:active { transform: translateY(4px); }
+    .btn-tel:active .btn-tel-img { box-shadow: 0 0 0 3px #2fc04a, 0 2px 0 #187a2b, 0 4px 8px rgba(0,0,0,.3); }
+    .btn-tel:focus-visible { outline: 3px solid var(--texto); outline-offset: 6px; }
+
+    /* ----- Ventana de instalar y aviso de privacidad ----- */
+    .modal p { margin: 0 0 10px; line-height: 1.45; }
+    .inst-lista { margin: 0 0 12px; padding-left: 20px; font-size: .92rem; line-height: 1.45; color: var(--suave); }
+    .inst-acepto { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; font-size: .92rem; line-height: 1.4; background: var(--fondo); border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
+    .inst-acepto input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: #2fc04a; }
+    .enlace { display: inline; padding: 0; font: inherit; font-weight: 800; color: var(--acento); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+    .inst-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    .inst-botones .btn { flex: 1 1 130px; margin-top: 0; }
+    .inst-botones .btn:disabled { opacity: .5; cursor: default; }
+    .modal.largo { display: flex; flex-direction: column; width: min(100%, 640px); overflow: hidden; }
+    .modal.largo #privTexto { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; font-size: .92rem; overscroll-behavior: contain; }
+    #privTexto h3 { margin: 16px 0 6px; font-size: 1rem; }
+    #privTexto ul { margin: 0 0 10px; padding-left: 20px; line-height: 1.45; }
+    #privTexto li { margin-bottom: 4px; }
+    #privTexto a { color: var(--acento); font-weight: 700; overflow-wrap: anywhere; }
+    .priv-fecha { font-size: .8rem; color: var(--suave); }
+    [data-aviso].falta { padding: 0 4px; font-weight: 700; color: #7a4b00; background: #ffe08a; border-radius: 4px; }
+    .nota-login { margin-top: -4px; }
   </style>
 </head>
 <body>
@@ -190,6 +222,14 @@
     </div>
   </header>
   <main>
+    <!-- Botón «Descargar para celular»: usa el logo del portal (el mismo de arriba). Se oculta si el portal ya está instalado. -->
+    <div class="tel-zona" id="telZona">
+      <button class="btn-tel" id="btnTel" type="button" aria-label="Descargar para celular: instalar el portal en el teléfono">
+        <img class="btn-tel-img" src="imagenes/logo-portal.webp" alt="" width="132" height="132" decoding="async"
+          onerror="if(!this.dataset.f){this.dataset.f=1;this.src='iconos/icono-192.png'}else{this.hidden=true}" />
+        <span class="btn-tel-txt">Descargar para celular</span>
+      </button>
+    </div>
     <section id="zonaJuegos" role="tabpanel" aria-labelledby="tabJuegos">
       <div id="lista" class="rejilla"></div>
       <p id="vacioJuegos" class="vacio" hidden>Todavía no hay juegos terminados. Mira los que están en desarrollo.</p>
@@ -213,6 +253,7 @@
     <div class="panel-cab"><b>Menú</b><button class="panel-x" id="panelX" type="button" aria-label="Cerrar menú">✕</button></div>
     <div class="panel-cuerpo">
       <button class="op op-google" id="opEntrar" type="button"><span class="op-ico">G</span> Iniciar sesión con Google</button>
+      <p class="op-nota nota-login" id="notaLogin">Al iniciar sesión aceptas el <button type="button" class="enlace" id="loginAviso">Aviso de privacidad</button>.</p>
       <section class="perfil" id="perfil" aria-label="Perfil">
         <span class="perfil-ico" id="perfilIco" aria-hidden="true">👤</span>
         <img id="perfilFoto" alt="" referrerpolicy="no-referrer" hidden />
@@ -236,11 +277,112 @@
     <div class="panel-pie"><button class="op op-suave" id="opPrivacidad" type="button"><span class="op-ico">🔒</span> Aviso de privacidad</button></div>
   </aside>
 
-  <!-- Aviso de privacidad (vacío por ahora: escribe el texto dentro de #privTexto) -->
-  <div class="modal-fondo" id="priv" role="dialog" aria-modal="true" aria-labelledby="privTitulo" hidden>
+  <!-- Confirmación para instalar (pide aceptar el aviso de privacidad) -->
+  <div class="modal-fondo" id="inst" role="dialog" aria-modal="true" aria-labelledby="instTitulo" hidden>
     <div class="modal">
+      <h2 id="instTitulo">📲 Descargar para celular</h2>
+      <p><b>¿Seguro que quieres descargar el Portal de Juegos El Polo en tu teléfono?</b></p>
+      <ul class="inst-lista">
+        <li>Se agrega un icono a tu pantalla de inicio.</li>
+        <li>Se guarda en tu dispositivo una copia de los juegos para jugar sin internet (ocupa espacio de almacenamiento).</li>
+        <li>Tu progreso se guarda en tu dispositivo; si inicias sesión con Google, también en tu cuenta.</li>
+      </ul>
+      <label class="inst-acepto" for="instAcepto">
+        <input type="checkbox" id="instAcepto" />
+        <span>Leí y acepto el <button type="button" class="enlace" id="instVerAviso">Aviso de privacidad</button>. Si soy menor de edad, mi madre, padre o tutor lo sabe y está de acuerdo.</span>
+      </label>
+      <p class="op-nota" id="instNota" role="status" hidden></p>
+      <div class="inst-botones">
+        <button class="btn" id="instCancelar" type="button">Cancelar</button>
+        <button class="btn" id="instConfirmar" type="button" disabled>Sí, descargar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aviso de privacidad integral. Los datos del responsable se llenan en «AVISO» (script de abajo). -->
+  <div class="modal-fondo" id="priv" role="dialog" aria-modal="true" aria-labelledby="privTitulo" hidden>
+    <div class="modal largo">
       <h2 id="privTitulo">🔒 Aviso de privacidad</h2>
-      <div id="privTexto"><p>Próximamente.</p></div>
+      <div id="privTexto" tabindex="-1">
+      <p class="priv-fecha">Última actualización: <span data-aviso="actualizado"></span></p>
+      <p>Este aviso explica qué información guarda el <b>Portal de Juegos El Polo</b> (el «Portal»), para qué se usa, con quién se comparte y cómo puedes ejercer tus derechos, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP, vigente desde el 21 de marzo de 2025) y demás normas aplicables. Está disponible en el menú ☰ del Portal, antes de instalarlo y antes de iniciar sesión.</p>
+
+      <h3>1. Quién es el responsable</h3>
+      <p><b>Responsable:</b> <span data-aviso="responsable"></span><br>
+      <b>Domicilio:</b> <span data-aviso="domicilio"></span><br>
+      <b>Correo para asuntos de privacidad:</b> <span data-aviso="correo"></span></p>
+
+      <h3>2. Qué datos se tratan</h3>
+      <p><b>a) Solo en tu dispositivo (no se envían a nosotros).</b> Si juegas sin iniciar sesión, el Portal guarda en tu navegador: tu progreso, niveles, puntos, monedas y récords de cada juego, tus preferencias (tema claro u oscuro, fondo de madera, sonido), la constancia de haber aceptado este aviso (fecha y versión) y, si lo instalas, una copia de los archivos de los juegos para usarlos sin internet.</p>
+      <p><b>b) Si inicias sesión con Google.</b> Google nos entrega tu nombre, tu foto de perfil, tu correo electrónico y un identificador único de cuenta. El Portal muestra tu nombre y tu foto; el correo y el identificador los registra el servicio de autenticación para reconocer tu cuenta. No recibimos ni guardamos tu contraseña de Google.</p>
+      <p><b>c) Datos de juego guardados en la nube (solo con sesión iniciada).</b> Progreso por juego, puntos totales, niveles superados, monedas, récords, tiempos y fecha de la última actualización. Se guardan en un registro privado asociado a tu cuenta.</p>
+      <p><b>d) Datos técnicos automáticos.</b> Al abrir el Portal, los servicios de hospedaje y de Google reciben datos propios de cualquier conexión a internet (dirección IP, tipo de navegador y dispositivo, fecha y hora). Los usan para entregar las páginas y mantener la seguridad; nosotros no los usamos para identificarte.</p>
+      <p><b>e) Copias de seguridad.</b> Si descargas una copia de tu progreso, el archivo se guarda en tu dispositivo y queda bajo tu control.</p>
+
+      <h3>3. Datos sensibles y financieros</h3>
+      <p>El Portal <b>no solicita</b> datos personales sensibles (salud, origen racial o étnico, creencias, preferencia sexual, datos biométricos, etc.), ni datos financieros o patrimoniales, ni ubicación, contactos, cámara o micrófono. No hay compras: las monedas y los puntos son virtuales, no tienen valor en dinero y no se pueden canjear.</p>
+
+      <h3>4. Para qué se usan tus datos</h3>
+      <p><b>Finalidades necesarias</b> (sin ellas el servicio no funciona):</p>
+      <ul>
+        <li>Mostrar el Portal y los juegos, y recordar tus preferencias.</li>
+        <li>Guardar tu progreso, puntos, monedas y récords en tu dispositivo.</li>
+        <li>Iniciar sesión, reconocer tu cuenta y sincronizar tu progreso entre dispositivos.</li>
+        <li>Calcular tus puntos totales y combinar el progreso de varios dispositivos.</li>
+        <li>Permitir que el Portal funcione sin internet.</li>
+        <li>Proteger el servicio contra fraudes, trampas y abusos.</li>
+      </ul>
+      <p><b>Finalidades voluntarias</b> (requieren tu consentimiento): actualmente <b>no hay ninguna</b>. No usamos tus datos para publicidad, mercadotecnia, perfiles de consumo ni venta a terceros. Si alguna vez se agregara una finalidad nueva, te lo diremos aquí y te pediremos tu consentimiento antes de aplicarla.</p>
+
+      <h3>5. Con quién se comparten y dónde se guardan</h3>
+      <ul>
+        <li><b>Google LLC</b> (Firebase Authentication y Cloud Firestore): inicio de sesión y almacenamiento de tu progreso en la nube.</li>
+        <li><b>GitHub, Inc.</b> (Microsoft; GitHub Pages): hospedaje de las páginas del Portal.</li>
+      </ul>
+      <p>Estos proveedores tratan los datos por cuenta del responsable y conforme a sus propias políticas. Sus servidores pueden estar fuera de México (por ejemplo, en Estados Unidos), por lo que tus datos pueden tratarse en otros países. No vendemos ni cedemos tus datos a terceros con fines comerciales; solo los entregaríamos a una autoridad competente cuando una ley o una orden legítima lo exija.</p>
+
+      <h3>6. Almacenamiento en tu dispositivo, cookies y modo sin conexión</h3>
+      <p>El Portal usa el almacenamiento del navegador (localStorage, IndexedDB y caché del service worker) porque es indispensable para guardar tu progreso, mantener tu sesión y funcionar sin internet. <b>No usamos cookies de publicidad ni herramientas de rastreo o analítica de terceros.</b> El inicio de sesión de Google/Firebase puede guardar datos técnicos propios en tu navegador para mantener tu sesión.</p>
+      <p>Puedes borrarlo en cualquier momento desde los ajustes de tu navegador («Borrar datos del sitio»). Ten en cuenta que, si no iniciaste sesión, borrarlo elimina tu progreso de forma definitiva, salvo que tengas una copia de seguridad.</p>
+
+      <h3>7. Instalar el Portal en el teléfono</h3>
+      <p>Al instalarlo se crea un icono en tu pantalla de inicio y se guarda en tu dispositivo una copia de los juegos (ocupa espacio de almacenamiento). La instalación no requiere permisos especiales del teléfono y no cambia lo descrito en este aviso. Puedes desinstalarlo como cualquier otra app; para eliminar también los datos guardados, borra los datos del sitio desde tu navegador.</p>
+
+      <h3>8. Menores de edad</h3>
+      <p>El Portal puede ser usado por menores. Quienes no hayan cumplido 18 años deben usarlo con el conocimiento y la autorización de su madre, padre o tutor, y las cuentas de Google tienen además sus propias edades mínimas. Jugar sin iniciar sesión no envía datos personales a nuestros servidores. No pretendemos recabar datos de menores sin autorización de quien ejerce su patria potestad o tutela; si eres madre, padre o tutor y crees que un menor nos dio datos sin tu permiso, escríbenos y los eliminaremos.</p>
+
+      <h3>9. Tus derechos: acceso, rectificación, cancelación y oposición (ARCO)</h3>
+      <p>Tienes derecho a <b>acceder</b> a tus datos y conocer cómo se tratan, a <b>rectificarlos</b> si están incorrectos, a pedir su <b>cancelación</b> (eliminación) y a <b>oponerte</b> a que se usen para ciertos fines. También puedes <b>revocar</b> tu consentimiento y pedir que <b>limitemos el uso o la divulgación</b> de tus datos. El ejercicio de estos derechos es gratuito.</p>
+      <p><b>Cómo ejercerlos:</b> escribe al correo de la sección 1 indicando (1) tu nombre; (2) el correo de la cuenta de Google con la que inicias sesión, para ubicar tu registro; (3) <b>cuál derecho específico</b> quieres ejercer y a qué datos se refiere; (4) un medio para responderte. Te contestaremos dentro de los plazos que marca la ley. Revocar tu consentimiento o pedir la cancelación puede implicar que ya no puedas usar tu cuenta ni la sincronización en la nube; el juego sin sesión seguirá funcionando en tu dispositivo.</p>
+      <p>Para cerrar tu sesión usa «Cerrar sesión» en el menú ☰.</p>
+
+      <h3>10. Seguridad</h3>
+      <p>Usamos conexión cifrada (HTTPS), inicio de sesión mediante Google y reglas de acceso para que cada registro en la nube solo pueda ser leído y modificado por su titular. Ningún sistema es infalible; si ocurriera una vulneración que afecte de forma significativa tus derechos, te lo informaremos.</p>
+
+      <h3>11. Cuánto tiempo se conservan</h3>
+      <p>Los datos de tu dispositivo se conservan hasta que los borres. Los datos de tu cuenta en la nube se conservan mientras tu cuenta siga activa o hasta que solicites su eliminación.</p>
+
+      <h3>12. Servicios y enlaces de terceros</h3>
+      <p>El Portal puede enlazar a redes sociales y a servicios de terceros, que tienen sus propios avisos y no controlamos. Consulta la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">política de privacidad de Google</a>, la <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">información de privacidad de Firebase</a> y la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">declaración de privacidad de GitHub</a>.</p>
+
+      <h3>13. Otros avisos de uso</h3>
+      <ul>
+        <li><b>Juegos en desarrollo:</b> pueden tener errores y es posible que su progreso se borre al publicarse su versión final.</li>
+        <li><b>Sin garantías:</b> el Portal se ofrece «tal cual», sin garantía de disponibilidad continua ni de conservar el progreso guardado solo en tu dispositivo; haz copias de seguridad de lo que te importe.</li>
+        <li><b>Trampas y abusos:</b> manipular puntos, monedas o el servicio puede causar que se restablezca o elimine el progreso afectado.</li>
+        <li><b>Mapas y banderas:</b> los mapas, fronteras, nombres y banderas de los juegos son ilustrativos y simplificados; no expresan postura alguna sobre disputas territoriales o políticas.</li>
+        <li><b>Propiedad intelectual:</b> el diseño, código, textos e imágenes del Portal pertenecen a su responsable o se usan con permiso; no se pueden copiar ni redistribuir sin autorización. Los nombres y marcas de terceros pertenecen a sus dueños.</li>
+      </ul>
+
+      <h3>14. Cambios a este aviso</h3>
+      <p>Si este aviso cambia, la versión nueva se publicará en esta misma pantalla con su fecha, y si el cambio afecta tu consentimiento te lo volveremos a pedir.</p>
+
+      <h3>15. Autoridad</h3>
+      <p>Si consideras que tu derecho a la protección de datos fue vulnerado, puedes acudir a la <b>Secretaría Anticorrupción y Buen Gobierno</b>, autoridad en materia de datos personales en posesión de particulares desde el 21 de marzo de 2025 (en sustitución del INAI).</p>
+
+      <h3>16. Si estás fuera de México</h3>
+      <p>Según tu país (por ejemplo, la Unión Europea o California) pueden aplicarte derechos adicionales. Escríbenos al correo de la sección 1 y los atenderemos en lo que corresponda.</p>
+      </div>
       <button class="btn" id="privCerrar" type="button">Cerrar</button>
     </div>
   </div>
@@ -252,6 +394,18 @@
     // Los ids de EN_DESARROLLO (juegos.js) van a la zona «Juegos en desarrollo»; el resto, a «Juegos».
     const $ = (id) => document.getElementById(id);
     const enDev = new Set(EN_DESARROLLO || []);
+
+    // ----- Datos del responsable del aviso de privacidad: LLENA ESTOS CAMPOS (lo que quede vacío se ve resaltado en amarillo en el aviso) -----
+    // «version»: súbela (ej. "2027-03-01") cuando cambies el aviso en lo que importa; así a todos se les vuelve a pedir que lo acepten al instalar.
+    const AVISO = { responsable: "", domicilio: "", correo: "", actualizado: "28 de noviembre de 2026", version: "2026-11-28" };
+    document.querySelectorAll("[data-aviso]").forEach((el) => {
+      const v = AVISO[el.dataset.aviso];
+      el.textContent = v || "[completar: " + el.dataset.aviso + "]";
+      el.classList.toggle("falta", !v);
+    });
+    const ACEPTO = "privacidad_aceptada";
+    const leerAcepto = () => { try { const a = JSON.parse(localStorage.getItem(ACEPTO) || "null"); return a && a.v === AVISO.version ? a : null; } catch (e) { return null; } };
+    const guardarAcepto = () => { try { localStorage.setItem(ACEPTO, JSON.stringify({ v: AVISO.version, t: Date.now() })); } catch (e) {} };
 
     function tarjeta(j, dev) {
       const a = document.createElement("a");
@@ -382,14 +536,21 @@
     btnMenu.addEventListener("click", () => (panelAbierto() ? cerrarPanel() : abrirPanel()));
     $("panelX").addEventListener("click", cerrarPanel);
     $("panelFondo").addEventListener("click", cerrarPanel);
-    $("opPrivacidad").addEventListener("click", () => { priv.hidden = false; $("privCerrar").focus({ preventScroll: true }); });
-    const cerrarPriv = () => { if (priv.hidden) return; priv.hidden = true; $("opPrivacidad").focus({ preventScroll: true }); };
+    const inst = $("inst");
+    let volverA = null; // a qué botón regresa el foco al cerrar el aviso
+    function abrirPriv(desde) { volverA = desde || $("opPrivacidad"); priv.hidden = false; $("privTexto").scrollTop = 0; $("privCerrar").focus({ preventScroll: true }); }
+    const cerrarPriv = () => { if (priv.hidden) return; priv.hidden = true; if (volverA) volverA.focus({ preventScroll: true }); };
+    $("opPrivacidad").addEventListener("click", () => abrirPriv($("opPrivacidad")));
+    $("loginAviso").addEventListener("click", () => abrirPriv($("loginAviso")));
+    $("instVerAviso").addEventListener("click", () => abrirPriv($("instVerAviso")));
     $("privCerrar").addEventListener("click", cerrarPriv);
     priv.addEventListener("click", (e) => { if (e.target === priv) cerrarPriv(); });
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { if (!priv.hidden) cerrarPriv(); else cerrarPanel(); return; }
-      if (e.key !== "Tab" || !panelAbierto()) return; // Tab no se sale del panel (ni del aviso, si está abierto)
-      const bs = [...(priv.hidden ? panel : priv).querySelectorAll("button:not(:disabled):not([hidden])")];
+      if (e.key === "Escape") { if (!priv.hidden) cerrarPriv(); else if (!inst.hidden) cerrarInst(); else cerrarPanel(); return; }
+      if (e.key !== "Tab") return;
+      const caja = !priv.hidden ? priv : !inst.hidden ? inst : panelAbierto() ? panel : null; // Tab no se sale de la ventana que esté arriba
+      if (!caja) return;
+      const bs = [...caja.querySelectorAll("button:not(:disabled):not([hidden]), input:not(:disabled)")];
       if (!bs.length) return;
       const i = bs.indexOf(document.activeElement);
       const sig = e.shiftKey ? (i <= 0 ? bs.length - 1 : i - 1) : (i < 0 || i === bs.length - 1 ? 0 : i + 1);
@@ -404,8 +565,8 @@
     const enOtraApp = /FBAN|FBAV|Instagram|WhatsApp|MicroMessenger|TikTok|Snapchat|Line\/|; wv\)/i.test(navigator.userAgent); // navegador interno de otra app
     const nota = (t) => { $("notaInstalar").textContent = t; $("notaInstalar").hidden = !t; };
     addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); evento = e; });
-    addEventListener("appinstalled", () => { evento = null; $("opInstalar").hidden = true; nota("✅ Listo: busca «El Polo» en tu pantalla de inicio."); });
-    if (instalada) $("opInstalar").hidden = true;
+    addEventListener("appinstalled", () => { evento = null; $("opInstalar").hidden = true; $("telZona").hidden = true; nota("✅ Listo: busca «El Polo» en tu pantalla de inicio."); if (!inst.hidden) instListo(); });
+    if (instalada) { $("opInstalar").hidden = true; $("telZona").hidden = true; }
     // Si Chrome no ofrece instalar, se revisa por qué y se dice la causa concreta (en vez de un texto genérico)
     async function porQueNoSePuedeInstalar() {
       if (window.top !== window.self) return "Estás viendo el portal dentro de un marco de otra página (por ejemplo dentro de Polo AI) y ahí no se puede instalar. Ábrelo directo en Chrome («Abrir en otra pestaña»).";
@@ -435,12 +596,38 @@
       } catch (e) { return "No pude revisar el manifest del portal (¿sin internet?)."; }
       return "Chrome no ofrece instalar ahora. Lo más común: el portal ya está instalado en este dispositivo (búscalo en tu pantalla de inicio, o desinstálalo y recarga esta página) o estás en una pestaña de incógnito. Si no, abre el menú de Chrome (⋮) y busca «Instalar aplicación».";
     }
-    $("opInstalar").addEventListener("click", async () => {
-      if (evento) { const e = evento; evento = null; e.prompt(); await e.userChoice.catch(() => {}); return; }
-      if (esIos) return nota("En iPhone/iPad: toca Compartir (el cuadro con la flecha) y luego «Agregar a pantalla de inicio».");
-      if (enOtraApp) return nota("Estás en el navegador interno de otra app (WhatsApp, Facebook, Instagram…) y ahí no se puede instalar. Toca ⋮ y elige «Abrir en Chrome» (o copia el enlace y ábrelo en Chrome).");
-      nota("Revisando…");
-      nota(await porQueNoSePuedeInstalar());
+    // Ventana de confirmación: se abre desde el botón del portal (logo) y desde «Agregar a la pantalla de inicio» del panel.
+    const notaInst = (t) => { $("instNota").textContent = t; $("instNota").hidden = !t; };
+    function abrirInstalar() {
+      if (panelAbierto()) { document.body.classList.remove("menu-abierto"); btnMenu.setAttribute("aria-expanded", "false"); panel.inert = true; }
+      $("instAcepto").checked = !!leerAcepto();
+      $("instConfirmar").disabled = !$("instAcepto").checked;
+      $("instConfirmar").hidden = false;
+      $("instCancelar").textContent = "Cancelar";
+      notaInst("");
+      inst.hidden = false;
+      $("instAcepto").focus({ preventScroll: true });
+    }
+    function cerrarInst() { if (inst.hidden) return; inst.hidden = true; if (!$("telZona").hidden) $("btnTel").focus({ preventScroll: true }); }
+    function instListo() { notaInst("✅ Listo: busca «El Polo» en tu pantalla de inicio."); $("instConfirmar").hidden = true; $("instCancelar").textContent = "Cerrar"; }
+    $("btnTel").addEventListener("click", abrirInstalar);
+    $("opInstalar").addEventListener("click", abrirInstalar);
+    $("instCancelar").addEventListener("click", cerrarInst);
+    inst.addEventListener("click", (e) => { if (e.target === inst) cerrarInst(); });
+    $("instAcepto").addEventListener("change", () => { $("instConfirmar").disabled = !$("instAcepto").checked; });
+    $("instConfirmar").addEventListener("click", async () => {
+      if (!$("instAcepto").checked) return;
+      guardarAcepto(); // queda registrada la fecha y la versión del aviso que aceptó en este dispositivo
+      if (evento) {
+        const e = evento; evento = null; e.prompt();
+        const r = await e.userChoice.catch(() => null);
+        if (r && r.outcome === "accepted") { cerrarInst(); return; }
+        return notaInst("No se instaló. Puedes intentarlo de nuevo cuando quieras.");
+      }
+      if (esIos) return notaInst("En iPhone/iPad: toca Compartir (el cuadro con la flecha) y luego «Agregar a pantalla de inicio».");
+      if (enOtraApp) return notaInst("Estás en el navegador interno de otra app (WhatsApp, Facebook, Instagram…) y ahí no se puede instalar. Toca ⋮ y elige «Abrir en Chrome» (o copia el enlace y ábrelo en Chrome).");
+      notaInst("Revisando…");
+      notaInst(await porQueNoSePuedeInstalar());
     });
 
     // ----- Copias de seguridad y protección del almacenamiento (compartido/almacen.js; no usa Firebase, funciona sin internet) -----

@@ -43,7 +43,8 @@
 // Versión 231 = «slither» con imagen de tarjeta (imagenes/slither.webp entra a ARCHIVOS y juegos.js la usa); Slither con pantalla de inicio nueva (⚡ Partida rápida · ▶ Comenzar · 📋 Niveles · ⚙️ Ajustes), un solo nivel de 1000 puntos y bots mejorados.
 // Versión 232 = «solitario» con el inicio con mapa estándar y el mapa solo de países (195 países × 20 niveles = 3 900, antes 22 600; los 500 niveles creados son los niveles 1 a 500): cambian solitario/index-solitario.html, juego-solitario.js, niveles-solitario.js y estilos-solitario.css; los puntos del portal pasan a 1 por nivel la primera vez (encolarNivel) y las monedas también solo la primera vez. No hay archivos nuevos en su lista (compartido/mapa-niveles.js, etapas-mapa.js, contornos-paises.js y posiciones-paises.js ya están).
 // Versión 233 = «2048» con el inicio con mapa estándar (sin pantalla de inicio), Modo libre solo con récord por tablero (sin puntos), mapa solo de países (195 × 20 = 3 900, tamaños de 3×3 a 15×15 sorteados en niveles-2048.js), monedas y celebración de estrellas; cambian 2048/index-2048.html, juego-2048.js y niveles-2048.js, y niveles-2048.js entra a la lista sin internet (juego-2048.js lo importa y faltaba: sin él no abría sin conexión). Como los juegos van «copia primero», sin subir la versión se sigue viendo el 2048 viejo.
-const VERSION = 237;
+// Versión 238 = portal: botón «Descargar para celular» (logo del portal) con confirmación y aceptación del aviso de privacidad, y aviso de privacidad integral; cambia solo index.html
+const VERSION = 238;
 const CACHE = "juegos-v" + VERSION;
 const ESPERA_RED = 3000;
 
