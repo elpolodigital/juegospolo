@@ -1,15 +1,15 @@
 // Ruta: compartido/fondo-madera.js
-// Fondo de madera de los juegos + botón 🌙/☀️ (abajo a la izquierda) que alterna madera clara (por defecto) y oscura con luna.
+// Fondo de madera de los juegos + botón 🌙/☀️ (abajo a la izquierda) que alterna madera oscura con luna (POR DEFECTO, desde el 29 nov 2026) y clara.
 // Este módulo trae sus PROPIOS estilos (los inyecta en <head>), así que no hace falta tocar compartido/inmersivo.css.
 // Las imágenes se buscan junto a este archivo: ../imagenes/fondomaderaclara.webp y ../imagenes/fondomaderaoscura.webp
 // Uso: al final del <body> de cada juego:   <script type="module" src="../compartido/fondo-madera.js"></script>
 // Opcional en <body>:  data-madera-boton="oculto"  → NO crea el botón flotante 🌙/☀️ (el fondo y la preferencia guardada siguen funcionando).
 //   Entonces el cambio se hace desde otro lugar (p. ej. el menú de pausa del juego) con:
 //     import("../compartido/fondo-madera.js").then((m) => m.alternarMadera());      m.maderaOscura() dice cuál está puesta.
-// Para evitar el parpadeo de la madera clara al abrir en modo oscuro, pon esto en el <head> (opcional):
-//   <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+// Para evitar el parpadeo de la madera clara al abrir, pon esto en el <head> (opcional; OJO: ahora la oscura es la de por defecto, así que se quita la clase solo si eligieron «clara»):
+//   <script>try{if(localStorage.getItem("fondo_madera")!=="clara")document.documentElement.classList.add("oscura")}catch(e){document.documentElement.classList.add("oscura")}</script>
 
-const CLAVE = "fondo_madera";           // "clara" | "oscura"
+const CLAVE = "fondo_madera";           // "clara" | "oscura"  (sin valor guardado = oscura)
 const raiz = document.documentElement;
 let alternar = () => {};                                   // lo define el bloque de abajo (solo en páginas «inmersivo»)
 export const alternarMadera = () => alternar();            // cambia entre madera clara y oscura (y guarda la elección)
@@ -30,7 +30,7 @@ if (raiz.classList.contains("inmersivo")) {
     'bottom:max(14px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left))}';
   document.head.appendChild(estilo);
 
-  const leer = () => { try { return localStorage.getItem(CLAVE) === "oscura"; } catch (e) { return false; } };
+  const leer = () => { try { return localStorage.getItem(CLAVE) !== "clara"; } catch (e) { return true; } }; // oscura salvo que la persona haya elegido clara
   const meta = document.querySelector('meta[name="theme-color"]');
 
   const b = document.createElement("button");

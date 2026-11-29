@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Ruta: index.html (portal, en la raíz del repo) -->
-<html lang="es" data-tema="claro">
+<html lang="es" data-tema="oscuro">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -20,7 +20,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Portal de Juegos El Polo" />
   <meta name="twitter:image" content="https://elpolodigital.github.io/juegospolo/imagenes/portal-og.png" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#121316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="iconos/icono-192.png" />
   <link rel="apple-touch-icon" href="iconos/icono-180.png" />
@@ -35,9 +35,9 @@
   </script>
   <link rel="stylesheet" href="compartido/estilos.css" />
   <script>
-    // Tema guardado (claro por defecto). Va aquí, antes de pintar, para que no parpadee.
+    // Tema guardado (OSCURO por defecto: solo pasa a claro si la persona lo eligió en el panel). Va aquí, antes de pintar, para que no parpadee.
     try {
-      const t = localStorage.getItem("tema_portal") === "oscuro" ? "oscuro" : "claro";
+      const t = localStorage.getItem("tema_portal") === "claro" ? "claro" : "oscuro";
       document.documentElement.dataset.tema = t;
       document.querySelector('meta[name="theme-color"]').content = t === "oscuro" ? "#121316" : "#ffffff";
     } catch (e) {}
@@ -45,7 +45,7 @@
   <style>
     [hidden] { display: none !important; }
 
-    /* ----- Tema claro (por defecto en el portal). Solo afecta a esta página: los juegos siguen con su propia paleta ----- */
+    /* ----- Tema claro (opcional; el portal abre en oscuro). Solo afecta a esta página: los juegos siguen con su propia paleta ----- */
     html[data-tema="claro"] { --fondo: #ffffff; --tarjeta: #f1f3f6; --borde: #d3d7de; --texto: #16181d; --suave: #5a6070; --acento: #6a4cf0; color-scheme: light; }
     html[data-tema="oscuro"] { color-scheme: dark; }
     body { min-height: 100dvh; background: #ffffff; }
@@ -310,7 +310,7 @@
       document.querySelector('meta[name="theme-color"]').content = oscuro ? "#121316" : "#ffffff";
       if (guardar) { try { localStorage.setItem("tema_portal", t); } catch (e) {} }
     }
-    aplicarTema(raiz.dataset.tema === "oscuro" ? "oscuro" : "claro", false);
+    aplicarTema(raiz.dataset.tema === "claro" ? "claro" : "oscuro", false);
     $("opTema").addEventListener("click", () => aplicarTema(raiz.dataset.tema === "oscuro" ? "claro" : "oscuro", true));
 
     // ----- Sin conexión + instalar en la pantalla de inicio -----
