@@ -185,6 +185,7 @@ const mapa = montarMapa({
   alInfo: abrirInfo,
 });
 // Celebración al pasar un nivel (compartido/celebracion-estrellas.js): usa el mapa, el chip de monedas y el saldo de arriba
+const CELEBRAR = true; // false = apaga la celebración (queda la ventana «¡Ganaste!» de siempre) sin tocar lo demás (ESTANDARES-juegos.md, 13.5.1)
 const cel = crearCelebracion({ mapa, chipMonedas: () => $("monedas-barra"), totalMonedas: monedas, pintarMonedas });
 
 // ---------- Partida ----------
@@ -247,7 +248,8 @@ function terminar() {
   guardar(); pintarMonedas();
   if (nivel && premioPrimera) { encolarNivel("spider"); import("../compartido/progreso.js").then((m) => m.vaciarPuntos()).catch(() => {}); } // 1 punto del portal por nivel, solo la primera vez (se envía cuando hay internet y sesión)
   quitarResultado();
-  if (nivel) { // niveles: celebración de estrellas (13.5) en lugar de la ventana; deja terminar el viaje de la última serie y abre el mapa del país con el agua subiendo
+  // Se celebra la PRIMERA vez que se pasa un nivel o cuando sube el escalón de estrellas; repetir sin mejorar deja la ventana «¡Ganaste!» (13.5.1)
+  if (nivel && CELEBRAR && (premioPrimera || reg.nuevas)) { // niveles: celebración de estrellas (13.5) en lugar de la ventana; deja terminar el viaje de la última serie y abre el mapa del país con el agua subiendo
     const aqui = e, demora = finAnim > Date.now() ? finAnim - Date.now() + 250 : 0;
     const lineas = reg.previo ? (reg.nuevoRecord ? ["🏆 ¡Nuevo récord! " + formato(s)] : ["⏱️ " + formato(s) + " · tu récord " + formato(reg.previo)]) : ["⏱️ Primer tiempo " + formato(s)];
     const hechas = reg.mask, metas = metasDe(nivel, e.palos, e.dif).textos;
