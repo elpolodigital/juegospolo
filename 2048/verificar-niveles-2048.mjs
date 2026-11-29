@@ -1,7 +1,7 @@
 // Ruta: 2048/verificar-niveles-2048.mjs
 // Herramienta de desarrollo (NO se carga en el juego ni va en sw.js). Ejecutar con:   node 2048/verificar-niveles-2048.mjs
 // Revisa el sorteo de tamaños de niveles-2048.js y enseña cómo quedó repartido. Termina con código 1 si algo falla.
-import { configMapa, POR_ETAPA, PAISES, TOTAL_NIVELES, PAISES_DE_3X3, TAM_MIN, TAM_MAX } from "./niveles-2048.js";
+import { configMapa, POR_ETAPA, PAISES, TOTAL_NIVELES, PAISES_DE_3X3, TAM_MIN, TAM_MAX, monedasDe, monedasGanadas } from "./niveles-2048.js";
 
 let fallos = 0;
 const mal = (m) => { fallos++; if (fallos <= 15) console.log("FALLO:", m); };
@@ -23,6 +23,12 @@ for (let p = PAISES_DE_3X3 + 1; p < PAISES; p++) {
 }
 // 4) Es determinista
 for (const n of [1, 81, 400, 2000, 3900]) if (configMapa(n).tam !== todos[n - 1]) mal(`nivel ${n}: el resultado cambia entre llamadas`);
+
+// 5) Monedas: México paga 300, de 15 a 45 por nivel y el total acumulado coincide con la suma nivel por nivel
+if (monedasGanadas(POR_ETAPA) !== 300) mal("México debería pagar 300 monedas y paga " + monedasGanadas(POR_ETAPA));
+let suma = 0; for (let n = 1; n <= TOTAL_NIVELES; n++) { const m = monedasDe(configMapa(n).tam); suma += m; if (m < 15 || m > 45) mal(`nivel ${n}: monedas fuera de 15 a 45 (${m})`); }
+if (suma !== monedasGanadas(TOTAL_NIVELES)) mal("monedasGanadas no coincide con la suma");
+console.log("Monedas: México = " + monedasGanadas(POR_ETAPA) + " · todo el juego = " + suma + "\n");
 
 // Resumen
 const cuenta = {};

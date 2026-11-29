@@ -8,7 +8,9 @@
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";     // mapa de niveles estándar (con agua que sube)
-import { configMapa, POR_ETAPA, TOTAL_NIVELES } from "./niveles-2048.js";
+import { crearCelebracion } from "../compartido/celebracion-estrellas.js";   // estrellas que vuelan, el país hace «pop» y las monedas viajan al chip
+import { modoPruebas } from "../compartido/configs.js";                       // sin Firebase: decide si se ven las herramientas de prueba
+import { configMapa, POR_ETAPA, TOTAL_NIVELES, monedasDe, monedasGanadas } from "./niveles-2048.js";
 
 const TAMANOS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];   // tableros del Modo libre (los niveles usan de 3×3 a 15×15, ver niveles-2048.js)
 const TAM_VISIBLES = 8;       // el Modo libre muestra hasta este tamaño; el resto sale con «➕ Mostrar más tableros»
@@ -247,14 +249,18 @@ let tamLibre = N, verMas = false;
 const btnMenu = $("btn-menu");
 
 function pintarNombre(texto) { $("nombre-nivel").textContent = texto; $("barra-juego").setAttribute("aria-label", texto); }
-function irA(p) {
+function irA(p, n, alcanzado) {   // n y alcanzado: al volver de un nivel pasado, mapa.abrir(n, true) abre el país y se VE SUBIR EL AGUA
+  cerrarVelo();
   pantalla = p;
   const jugando = p === "juego";
   $("pantalla-libre").hidden = p !== "libre";
   zona.hidden = $("controles").hidden = $("barra-nivel").hidden = $("cuadros").hidden = !jugando;
-  if (p === "mapa") mapa.abrir(); else if (mapa.abierto()) mapa.cerrar();
+  if (p === "juego" || p === "libre" || p === "prueba") cel.quitar();   // empezar otra cosa corta la celebración (NO al abrir el mapa: lo abre la propia celebración)
+  if (p === "mapa") mapa.abrir(n, alcanzado); else if (mapa.abierto()) mapa.cerrar();
+  if (p === "prueba") pintarPrueba(n);
   if (p === "libre") { tamLibre = N; if (N > TAM_VISIBLES) verMas = true; pintarLibre(); }
   pintarBotonMenu();
+  pintarMonedas();
   if (jugando) ajustar();
 }
 // ☰ (sección 13.3): oculto en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Pausa» en una partida; «Volver al menú principal» en las opciones del Modo libre.
@@ -312,7 +318,7 @@ function mostrarInfo() {
     "Cuando dos fichas con el mismo número chocan, se juntan en una con la suma.",
     "No hay final: sigue juntando fichas hasta que te quedes sin movimientos. La ficha dorada es la 2048 (en el 3×3, la 128), pero puedes llegar mucho más lejos.",
     "↶ Deshacer vuelve atrás hasta " + MAX_DESHACER + " movimientos. 🔄 empieza una partida nueva.",
-    "En ♾️ Modo libre eliges el tamaño y solo cuenta tu mejor puntaje de cada tablero (no suma puntos al perfil). Los niveles del mapa todavía no están creados.",
+    "En ♾️ Modo libre eliges el tamaño y solo cuenta tu mejor puntaje de cada tablero (no da puntos ni monedas). Los niveles del mapa todavía no están creados; al pasar uno ganarás de 15 a 45 monedas y verás subir el agua del país.",
   ]) {
     const q = document.createElement("p");
     q.textContent = x;
@@ -339,7 +345,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && pantalla === "lib
 
 // ----- ⚙️ Ajustes (sección 13.8): desde el ⚙️ de la esquina (vista principal del mapa) o desde ☰ → Ajustes dentro de una partida -----
 // Abierto desde la pausa, al cerrar Ajustes vuelve la ventana de pausa (alCerrar). Lleva el cambio de madera clara/oscura (el botón flotante 🌙/☀️ está oculto
-// con data-madera-boton="oculto"). Todavía no lleva «Instalar solo este juego» ni «Copia de seguridad».
+// con data-madera-boton="oculto"). Con el modo de pruebas lleva además «Saltar al nivel 19» y «Reiniciar progreso de prueba». Todavía no lleva «Instalar solo este juego» ni «Copia de seguridad».
 function abrirAjustes({ alCerrar } = {}) {
   if (ajustesAbierto) return;
   ajustesAbierto = true;
@@ -370,6 +376,18 @@ function abrirAjustes({ alCerrar } = {}) {
   const bMadera = boton("", "", "b-oro", () => import("../compartido/fondo-madera.js").then((m) => { m.alternarMadera(); rotular(bMadera); }).catch(() => {}));
   bMadera.insertBefore(el("span", "b-ico"), bMadera.firstChild);
   rotular(bMadera);
+  if (modoPruebas(usuario)) {   // solo administrador o «modo_pruebas»: herramientas para ver el mapa sin niveles construidos
+    boton("⏩", "Saltar al nivel 19 de este país", "b-morado", () => {
+      const h = hechoMax(), meta19 = Math.floor(h / POR_ETAPA) * POR_ETAPA + POR_ETAPA - 1;
+      if (h < meta19) guardarHecho(meta19);
+      location.reload();   // vuelve a abrir el mapa con ese avance (después pasa el nivel 20 para ver el país completarse)
+    });
+    const bReiniciar = boton("🧹", "Reiniciar progreso de prueba", "b-rojo", () => {
+      if (!bReiniciar.dataset.seguro) { bReiniciar.dataset.seguro = "1"; bReiniciar.lastChild.textContent = "¿Seguro? Toca otra vez"; return; }
+      try { for (const k of [CLAVE_PRUEBA, "2048-agua", "2048-mundo-visto"]) localStorage.removeItem(k); } catch (e) {}
+      location.reload();
+    });
+  }
   boton("", "Cerrar", "b-cielo", () => cerrar());
   panel.append(el("h2", "", "⚙️ Ajustes"), lista);
   fondo.appendChild(panel);
@@ -404,15 +422,58 @@ $("deshacer").addEventListener("click", deshacer);
 // progreso real en progresoNiveles() (un solo número «hecho», sección A-bis) y arma el tablero del nivel n en jugarNivel(n).
 const ETAPAS = crearEtapas({ porEtapa: POR_ETAPA, soloPaises: true });   // ETAPAS.total = 3 900
 const NIVELES_CREADOS = 0;
-const hechoMax = () => 0;   // nivel más alto terminado (aún sin guardar: no hay niveles)
+let usuario = null;   // la sesión (la actualiza el final del archivo): con ella modoPruebas() sabe si eres administrador
+
+// ----- Progreso del mapa: PROVISIONAL, solo de pruebas -----
+// Mientras no haya niveles, lo único que mueve el mapa es «Simular que lo pasé» (solo con el modo de pruebas: administrador, o en la consola
+// localStorage.setItem("modo_pruebas","1")). Ese avance es SOLO de este dispositivo: no se sincroniza con la cuenta y no da puntos al perfil.
+// Cuando existan los niveles de verdad: guardar «mapa-hecho» en un objeto sincronizado (como Buscaminas, unirMaximos) y borrar CLAVE_PRUEBA.
+const CLAVE_PRUEBA = "2048-prueba";
+const fmtNum = (x) => Number(x).toLocaleString("es-MX");
+function hechoMax() {   // nivel más alto terminado (0 = ninguno)
+  try { const o = JSON.parse(localStorage.getItem(CLAVE_PRUEBA)); return Math.max(0, Math.min(TOTAL_NIVELES, Math.floor(Number(o && o.hecho)) || 0)); } catch (e) { return 0; }
+}
+function guardarHecho(h) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify({ hecho: h })); } catch (e) {} }
 const progresoNiveles = () => ({ hecho: hechoMax(), max: Math.min(TOTAL_NIVELES, hechoMax() + 1) });   // max = el nivel que toca jugar
+const saldo = () => monedasGanadas(hechoMax());   // todavía no se gastan monedas en nada
+
+// Chip dorado de monedas (arriba a la derecha). valor = número a mostrar (lo usa la celebración mientras las monedas viajan al chip); sin valor = el saldo real
+function pintarMonedas(valor) {
+  const ico = document.createElement("span");
+  ico.className = "moneda";                       // moneda dibujada con CSS (compartido/inmersivo.css)
+  $("monedas").replaceChildren(ico, document.createTextNode(fmtNum(valor == null ? saldo() : valor)));
+}
+
 let avisoT = 0;
 function avisar(texto) {
   const a = $("aviso"); a.textContent = texto; a.hidden = false;
   clearTimeout(avisoT); avisoT = setTimeout(() => { a.hidden = true; }, 3000);
 }
 function jugarNivel(n) {
-  if (n > NIVELES_CREADOS) { avisar("🚧 Los niveles todavía no están creados"); return; }
+  if (n > NIVELES_CREADOS) {
+    if (modoPruebas(usuario)) irA("prueba", n);   // pantalla de pruebas: simular que se pasó el nivel para ver la celebración y subir el agua
+    else avisar("🚧 Los niveles todavía no están creados");
+    return;
+  }
+}
+// Pantalla de PRUEBAS: en lugar del tablero del nivel, una ventana con «Simular que lo pasé» (lo mismo que pasaría al ganar de verdad)
+function pintarPrueba(n) {
+  const t = configMapa(n).tam, yaPasado = n <= hechoMax();
+  velo("🧪 Nivel " + n + " · " + t + "×" + t,
+    "Modo de pruebas: este nivel todavía no está construido. " + (yaPasado ? "Ya estaba pasado (no da monedas otra vez)." : "Simula pasarlo para ver la celebración y cómo sube el agua (+" + monedasDe(t) + " monedas)."),
+    [["✅ Simular que lo pasé", () => simularPaso(n), true], ["Volver al mapa", () => irA("mapa")]]);
+}
+// Pasar un nivel (por ahora, simulado). Misma secuencia que tendrá el nivel real: se guarda, y la celebración lleva al mapa con el agua subiendo.
+function simularPaso(n) {
+  cerrarVelo();
+  if (n <= hechoMax()) { irA("mapa", n, false); avisar("Ese nivel ya estaba pasado: no da monedas otra vez."); return; }
+  guardarHecho(n);   // el saldo ya cuenta este nivel; la celebración enseña el de antes y lo sube moneda por moneda
+  cel.celebrar({
+    estrellas: 1,   // 2048 todavía no tiene estrellas por rendimiento: pasar el nivel = 1
+    monedas: monedasDe(configMapa(n).tam),
+    lineas: n % POR_ETAPA === 0 ? ["🎉 ¡País completado!"] : [],
+    abrirMapa: () => irA("mapa", n, true),   // abre el país del nivel: se ve SUBIR el agua con su jarra y su chorro
+  });
 }
 const claseTam = (t) => (t <= 3 ? "b-verde" : t <= 6 ? "b-azul" : t <= 9 ? "b-morado" : t <= 12 ? "b-oro" : "b-rojo");   // color del botón según el tamaño del tablero
 const mapa = montarMapa({
@@ -429,6 +490,9 @@ const mapa = montarMapa({
   alInfo: mostrarInfo,
   alCambiarVista: (esPrincipal) => { mapaEnPrincipal = esPrincipal; pintarBotonMenu(); },   // el ☰ se rotula según la vista
 });
+
+// Celebración al pasar un nivel (ESTANDARES-juegos.md, 13.5): todo lo hace compartido/celebracion-estrellas.js; aquí solo se conecta.
+const cel = crearCelebracion({ mapa, chipMonedas: () => $("monedas"), pintarMonedas: (v) => pintarMonedas(v), totalMonedas: saldo });
 
 // ----- Controles: flechas/WASD y deslizar -----
 const TECLAS = { arrowup: 0, w: 0, arrowright: 1, d: 1, arrowdown: 2, s: 2, arrowleft: 3, a: 3 };
@@ -453,7 +517,7 @@ new ResizeObserver(ajustar).observe(zona);   // cubre girar el celular, pantalla
 
 // ----- Sesión (opcional: si Firebase no carga, el juego igual funciona) -----
 import("../compartido/jugador.js").then(({ alCambiarSesion }) =>
-  alCambiarSesion((u) => { $("sesion").textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })
+  alCambiarSesion((u) => { usuario = u; $("sesion").textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })
 ).catch(() => {});
 
 // Sincroniza los mejores puntajes con la cuenta (se queda el mayor de cada tamaño). La partida en curso queda en este dispositivo.

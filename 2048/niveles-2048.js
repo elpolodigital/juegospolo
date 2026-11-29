@@ -63,3 +63,14 @@ export function configMapa(n) {
   if (!lista) { lista = tamanosDePais(pais); cache.set(pais, lista); }
   return { tam: lista[k], puntos: 1 };   // puntos del portal: 1 por nivel, solo la primera vez que se pasa (ESTANDARES-juegos.md, sección 12)
 }
+
+// ===== Monedas (solo niveles del mapa; el Modo libre no da) =====
+// De 15 a 45 por nivel según el tamaño del tablero (3×3 = 15 … 15×15 = 45), una sola vez por nivel. México (20 niveles de 3×3) paga 300 en total.
+// Igual que Buscaminas, las monedas GANADAS no se guardan: son la suma de lo que pagó cada nivel pasado (monedasGanadas(hecho)), así nunca se duplican ni se pierden.
+export const monedasDe = (tam) => acotar(Math.round(15 + (tam - TAM_PEQUENO) * 2.5), 15, 45);
+const ACUM = [0];
+export function monedasGanadas(hecho) {
+  const h = acotar(Math.floor(Number(hecho)) || 0, 0, TOTAL_NIVELES);
+  while (ACUM.length <= h) ACUM.push(ACUM[ACUM.length - 1] + monedasDe(configMapa(ACUM.length).tam));
+  return ACUM[h];
+}
