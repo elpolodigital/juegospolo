@@ -273,10 +273,20 @@ Inicio y chips; Jugar con y sin progreso; progreso de la versión de 22 600 nive
 - **⚙️ Ajustes** pasa a un botón cuadrado en la `<nav>` (`#btn-ajustes`, `b3d chico b-cielo`, después del ☰). `pintarBotonMenu()` lo muestra solo en la vista principal del mapa y oculta ahí el ☰ (nunca los dos a la vez).
 - `abrirAjustes({ alCerrar })`; las dos pausas («¿Salir?» y Modo libre) ganan la opción **⚙️ Ajustes** (`extras`) y la pausa vuelve al cerrarlos.
 - El chip de sesión usa `chip chip-sesion` de `inmersivo.css`; se quitó su regla `#sesion` del HTML.
-- Se subió `VERSION` de `sw.js` (233 → 234).
+- Se subió `VERSION` de `sw.js` (233 → 234; luego 235 por la sección 19).
 
 **Verificado:** sintaxis del JS y que todos los `id` que usa el JS existen en el HTML. **NO probado en navegador ni celular.**
 
 **Para probar:** (1) borrar datos del sitio y abrir: debe verse México con «▶ Jugar», ⚙️ visible y ☰ oculto; (2) 🌍 Mapa / 🗂️ Niveles: ☰ «Atrás» visible y ⚙️ oculto; (3) jugar un nivel → ☰/verde/🗺️ → «¿Salir?» → ⚙️ Ajustes → Cerrar vuelve a «¿Salir?»; (4) con progreso (y con sesión) abre el país que toca; (5) ♾️ Modo libre desde el mapa y su pausa con ⚙️; (6) sin internet.
 
 **Pendiente (estándar 13.11):** 🎮 oculto en la app instalada sola (13.9, no aplica todavía); revisar `TEXTO_INFO` («Con 🔄 reinicias el nivel…» ya no es cierto: no hay botón 🔄).
+
+## 19. Toque con arrastre, autos lisos y 5 % más chicos (28 nov 2026, `sw.js` v235)
+
+**Toque.** Antes un toque se cancelaba si el mouse o el dedo se movían más de 8 px entre presionar y soltar, así que un clic «arrastrado» no hacía nada. Ahora el juego guarda **qué auto había bajo el puntero al PRESIONAR** (`autoEn`) y lo ejecuta **al SOLTAR**, aunque se haya movido o se suelte en otro lugar (`pointerdown` / `soltar`; ya no hay `pointermove`). Se cancela solo con un segundo dedo, con `pointercancel`, si la partida está en pausa, o si el auto ya no es de este tablero. Solo cuenta el botón izquierdo del mouse. La bomba usa el punto donde se presionó.
+
+**Aspecto.** Cada auto es un **solo bloque liso** (esquinas muy redondeadas, contorno oscuro, pared que se oscurece hacia abajo) con su flecha blanca en la tapa. Se quitaron cabina, ventanas, llantas, faros, parrilla, placa, línea de la puerta y la caja blanca del camión (que se veía como un botón sobresaliente). El camión es el mismo bloque, más largo. `pintarAuto` quedó mucho más corto. Alturas: `ALTO_CUERPO = 0.3` (reemplaza `ALTO_CARROCERIA`, `ALTO_CABINA` y `ALTO_CAJA`).
+
+**Tamaño.** `ESCALA_AUTO = 0.95`: largo y ancho al 95 % (se aplica también al tamaño del dibujo guardado). Para más o menos separación, cambiar solo ese número. El área de toque sigue siendo la casilla completa.
+
+**Verificado en Chromium (sin pantalla, con el sitio armado en local):** con 25 clics arrastrados (presionar, mover ~45 px y soltar) la versión anterior movió 0 autos y la nueva 13; sin errores de JavaScript; capturas del tablero con los autos nuevos. NO probado en celular real ni con pantalla táctil (pellizco, dos dedos).

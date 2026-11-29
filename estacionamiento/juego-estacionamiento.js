@@ -24,7 +24,8 @@ const DPR_MAX = 1.5;                // resolución máxima del lienzo (2 se ve u
 const TILT = 0.7;                   // inclinación de la cámara (vista 2.5D): 1 = vista cenital; menos = más inclinada (0.7 ≈ 46° sobre la vertical, como «Parking Jam»)
 const ANCHO_AUTO = 0.72;            // ancho del auto dentro de su casilla: queda un poco de aire alrededor
 const MARGEN_LARGO = 0.22;          // al largo del auto se le resta esto (en casillas): queda separación entre autos en fila
-const ALTO_CARROCERIA = 0.22, ALTO_CABINA = 0.17, ALTO_CAJA = 0.36; // alturas (en casillas): carrocería, cabina de cristal con techo y caja del camión (volumen de la vista 2.5D)
+const ALTO_CUERPO = 0.3;             // altura del auto (en casillas): un solo bloque liso, sin cabina ni ventanas (volumen de la vista 2.5D)
+const ESCALA_AUTO = 0.95;            // los autos miden el 95 % de su espacio (5 % más chicos): se ve más aire entre ellos. Para más/menos separación, cambia solo este número
 const ALTO_TOQUE = 0.22;            // al tocar la pantalla se busca el auto a esta altura (a media carrocería), no en el suelo
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // 0 arriba, 1 derecha, 2 abajo, 3 izquierda
 const ID_JUEGO = "estacionamiento";
@@ -525,141 +526,59 @@ function dibujarSuelo() {
 
 }
 
-// Auto 2.5D (vista elevada e inclinada, como «Parking Jam»): la cuadrícula sigue siendo recta, pero cada auto es un volumen con altura:
-// carrocería (con su pared visible hacia la cámara: costado con llantas y faros, frente con faros y parrilla, o parte de atrás con luces y placa),
-// cabina de cristal con techo, y una flecha blanca sobre el techo. Todo se dibuja apilando rectángulos redondeados en el plano del suelo (base),
-// así funciona con cualquier ángulo (los autos pueden estar en cualquier ángulo) y con la inclinación TILT; los detalles de las paredes
-// (llantas, faros, parrilla) se dibujan en pantalla y solo cuando el auto está recto (se ve la pared de frente).
+// Auto 2.5D (vista elevada e inclinada, como «Parking Jam»): un solo objeto liso, sin ventanas, llantas, faros ni cabina que sobresalga.
+// Es un bloque de esquinas muy redondeadas (con su pared visible hacia la cámara, que se oscurece hacia abajo), un contorno oscuro y una flecha blanca
+// sobre la tapa que indica hacia dónde sale. El camión es el mismo bloque, más largo. Todo se dibuja apilando rectángulos redondeados en el plano del suelo (base),
+// así funciona con cualquier ángulo y con la inclinación TILT.
 // c = el auto (largo 2 = coche, 3 = camión); pose = { cx, cy, dx, dy, alfa, z } (z = salto en casillas, para el rebote).
 function pintarAuto(g, ds, c, ang, u, sx, sy, hz, alfa, det) {
   // g = contexto donde se pinta; ds = escala del contexto (dpr, o 1 si es un dibujo guardado); u = píxeles por casilla EN ESE contexto
-  const K = TILT, bus = c.len >= 3;
-  const L = (c.len - MARGEN_LARGO) * u, W = ANCHO_AUTO * u;
+  const K = TILT;
+  const L = (c.len - MARGEN_LARGO) * u * ESCALA_AUTO, W = ANCHO_AUTO * u * ESCALA_AUTO;
   const ca = Math.cos(ang), sa = Math.sin(ang);
   const col = (f, sat) => "hsl(" + c.tono + "," + (sat || 82) + "%," + Math.min(90, c.luz * f * OSCURECER).toFixed(1) + "%)";
   const CONTORNO = "#262033";
-  const hb = ALTO_CARROCERIA * u, hc = ALTO_CABINA * u, hcaja = ALTO_CAJA * u;
-  const base = (h, salta = true) => g.setTransform(ds * ca, ds * K * sa, -ds * sa, ds * K * ca, ds * sx, ds * (sy - h - (salta ? hz : 0)));
-  const plano = (h = 0) => g.setTransform(ds, 0, 0, ds, ds * sx, ds * (sy - h - hz)); // sin giro: para dibujar paredes de frente (y = 0 es el centro del auto en el suelo)
-  const pieza = (ox, oy, l, w, r, color) => { rr(ox - l / 2, oy - w / 2, l, w, r, g); g.fillStyle = color; g.fill(); };
+  const h = ALTO_CUERPO * u, r = 0.3 * u; // altura del bloque y radio de sus esquinas
+  const base = (alto, salta = true) => g.setTransform(ds * ca, ds * K * sa, -ds * sa, ds * K * ca, ds * sx, ds * (sy - alto - (salta ? hz : 0)));
+  const pieza = (ox, oy, l, w, rad, color) => { rr(ox - l / 2, oy - w / 2, l, w, rad, g); g.fillStyle = color; g.fill(); };
   // Bloque: capas desde h0 hasta h1 (las paredes) y la tapa arriba
-  const bloque = (h0, h1, ox, oy, l, w, r, lado, tapa, maxN = 40) => {
+  const bloque = (h0, h1, l, w, rad, lado, tapa, maxN = 40) => {
     const n = Math.max(1, Math.min(det === 2 ? maxN : 2, Math.ceil((h1 - h0) / 1.5)));
-    for (let i = 0; i < n; i++) { base(h0 + ((h1 - h0) * i) / n); pieza(ox, oy, l, w, r, lado(n > 1 ? i / (n - 1) : 1)); }
-    base(h1); pieza(ox, oy, l, w, r, tapa);
+    for (let i = 0; i < n; i++) { base(h0 + ((h1 - h0) * i) / n); pieza(0, 0, l, w, rad, lado(n > 1 ? i / (n - 1) : 1)); }
+    base(h1); pieza(0, 0, l, w, rad, tapa);
   };
   // Luz desde arriba a la izquierda de la PANTALLA: todos los autos se iluminan igual al girar
   const hx = (Math.abs(ca) * L + Math.abs(sa) * W) / 2, hy = (K * (Math.abs(sa) * L + Math.abs(ca) * W)) / 2;
   const aLocal = (vx, vy) => [ca * vx + sa * (vy / K), -sa * vx + ca * (vy / K)];
-  const grad = (kx, ky, paradas) => {
-    const p = aLocal(-hx * kx, -hy * ky), q = aLocal(hx * kx, hy * ky), gr = g.createLinearGradient(p[0], p[1], q[0], q[1]);
-    paradas.forEach((s, i) => gr.addColorStop(i / (paradas.length - 1), s));
+  const degrade = (f0, f1, f2) => {
+    const p = aLocal(-hx, -hy), q = aLocal(hx, hy), gr = g.createLinearGradient(p[0], p[1], q[0], q[1]);
+    gr.addColorStop(0, col(f0)); gr.addColorStop(0.5, col(f1)); gr.addColorStop(1, col(f2));
     return gr;
   };
-  const degrade = (f0, f1, f2, sat) => grad(1, 1, [col(f0, sat), col(f1, sat), col(f2, sat)]);
-  const cristal = (t) => "hsl(204," + (52 + 10 * t).toFixed(0) + "%," + (30 + 34 * t).toFixed(0) + "%)"; // pared de cristal: más oscura abajo, clara arriba
   const lado = (t) => col(0.5 + 0.25 * t, 78);
   g.globalAlpha = alfa;
   g.lineJoin = "round";
 
-  // Altura del techo (donde va la flecha) y bloque de la cabina
-  const techo = bus ? hb + hcaja : hb + hc;
-
   if (det === 0) { // de lejos: un bloque de color con contorno
-    bloque(0, hb + (bus ? hcaja : hc) * 0.7, 0, 0, L, W, 0.2 * u, () => CONTORNO, bus ? "#eef0f6" : col(1.05));
+    bloque(0, h, L, W, r, () => CONTORNO, col(1.05));
     g.setTransform(ds, 0, 0, ds, 0, 0);
     g.globalAlpha = 1;
     return;
   }
 
   // Sombra en el suelo (no salta con el auto): un poco corrida hacia abajo-derecha, como si la luz viniera de arriba a la izquierda
-  base(0, false); pieza(0.06 * u, 0.1 * u, L + 0.1 * u, W + 0.08 * u, 0.26 * u, "rgba(20,15,30,.28)");
+  base(0, false); pieza(0.06 * u, 0.1 * u, L + 0.1 * u, W + 0.08 * u, r + 0.02 * u, "rgba(20,15,30,.28)");
 
-  const o = 0.07 * u;       // grosor del contorno
-  const hor = Math.abs(ca) > 0.98, ver = Math.abs(sa) > 0.98; // recto: se ve de frente una pared (el costado, o el frente/atrás)
-  if (det === 2) {
-    // Llantas que asoman a los lados de la carrocería (las de la pared que da a la cámara se dibujan después, encima)
-    const xs = bus ? [-0.34 * L, 0.3 * L] : [-0.28 * L, 0.28 * L];
-    for (const a of xs) for (const sg of [-1, 1]) bloque(0, 0.12 * u, a, sg * (W / 2 - 0.005 * u), 0.27 * u, 0.13 * u, 0.05 * u, () => "#15131c", "#2c2a36", 3);
-    // Contorno oscuro grueso
-    bloque(0.02 * u, hb, 0, 0, L + o, W + o, 0.26 * u, () => CONTORNO, CONTORNO);
-  }
+  const o = 0.07 * u; // grosor del contorno
+  if (det === 2) bloque(0.02 * u, h, L + o, W + o, r + o / 2, () => CONTORNO, CONTORNO); // contorno oscuro grueso
+  bloque(0.02 * u, h, L, W, r, lado, degrade(1.28, 1.05, 0.78));                           // el auto
 
-  // Carrocería (con su pared visible)
-  bloque(0.02 * u, hb, 0, 0, L, W, 0.22 * u, lado, degrade(1.28, 1.05, 0.78));
-
-  let ac, A, hw;   // centro, largo y semiancho de la flecha
-  if (!bus) {
-    if (det === 2) {
-      base(hb);
-      pieza(L * 0.31, 0, L * 0.27, W * 0.8, 0.12 * u, "rgba(255,255,255,.14)");   // cofre
-      pieza(-L * 0.36, 0, L * 0.2, W * 0.76, 0.1 * u, "rgba(255,255,255,.08)");  // cajuela
-    }
-    // Cabina: paredes de cristal (parabrisas, luneta y ventanas) y techo con borde de color
-    const cox = -0.05 * L, cl = 0.4 * L, cw = 0.8 * W, hv = hc * 0.82;
-    bloque(hb, hb + hv, cox, 0, cl, cw, 0.1 * u, cristal, cristal(1), 12);
-    bloque(hb + hv, techo, cox, 0, cl + 0.05 * u, cw + 0.05 * u, 0.12 * u, lado, degrade(1.42, 1.16, 0.94, 80), 6);
-    ac = cox; A = 0.5 * L; hw = W * 0.31;
-  } else {
-    // Camión: cabina (color del auto, con cristal) al frente y caja blanca más alta atrás
-    const bl = 0.68 * L, bc = -L / 2 + bl / 2 + 0.005 * u, cab = L - bl;
-    const cox = L / 2 - cab * 0.55, cl = cab * 0.7, hv = hc * 1.1;
-    bloque(hb, hb + hv * 0.8, cox, 0, cl, W * 0.82, 0.1 * u, cristal, cristal(1), 12);
-    bloque(hb + hv * 0.8, hb + hv, cox, 0, cl + 0.05 * u, W * 0.82 + 0.05 * u, 0.1 * u, lado, degrade(1.42, 1.16, 0.94, 80), 4);
-    const blanco = (f) => "hsl(" + c.tono + ",10%," + Math.min(94, 84 * f).toFixed(1) + "%)";
-    if (det === 2) bloque(hb, techo, bc, 0, bl + o, W * 0.96 + o, 0.14 * u, () => CONTORNO, CONTORNO, 16);
-    bloque(hb, techo, bc, 0, bl, W * 0.96, 0.12 * u, (t) => blanco(0.68 + 0.22 * t), grad(1, 1, [blanco(1.12), blanco(0.98), blanco(0.8)]), 16);
-    if (det === 2) for (const f of [-0.17, 0.17]) { base(techo); pieza(bc + bl * f, 0, 0.02 * u, W * 0.88, 0.01 * u, "rgba(60,60,90,.18)"); } // juntas de la caja
-    ac = bc; A = 0.62 * bl; hw = W * 0.31;
-  }
-
-  // Detalles de la pared que se ve de frente (solo con el auto recto y de cerca)
-  if (det === 2 && (hor || ver)) {
-    plano(0);
-    if (hor) { // costado: llantas, puerta, faro delantero y luz trasera
-      const yb = (K * W) / 2, fx = ca > 0 ? 1 : -1;      // yb = borde de abajo del auto en el suelo
-      for (const a of bus ? [-0.34 * L, 0.3 * L] : [-0.28 * L, 0.28 * L]) {
-        const x = a * fx;
-        rr(x - 0.16 * u, yb - 0.17 * u, 0.32 * u, 0.22 * u, 0.09 * u, g); g.fillStyle = "#15131c"; g.fill();
-        rr(x - 0.08 * u, yb - 0.1 * u, 0.16 * u, 0.12 * u, 0.05 * u, g); g.fillStyle = "#8d8a99"; g.fill();
-      }
-      const yl = yb - hb * 0.62;
-      rr(fx * (L / 2 - 0.1 * u) - 0.06 * u, yl - 0.05 * u, 0.12 * u, 0.1 * u, 0.04 * u, g); g.fillStyle = CONTORNO; g.fill();
-      rr(fx * (L / 2 - 0.1 * u) - 0.04 * u, yl - 0.035 * u, 0.08 * u, 0.07 * u, 0.03 * u, g); g.fillStyle = "#fff6b0"; g.fill();
-      rr(-fx * (L / 2 - 0.08 * u) - 0.05 * u, yl - 0.05 * u, 0.1 * u, 0.1 * u, 0.03 * u, g); g.fillStyle = CONTORNO; g.fill();
-      rr(-fx * (L / 2 - 0.08 * u) - 0.03 * u, yl - 0.03 * u, 0.06 * u, 0.06 * u, 0.02 * u, g); g.fillStyle = "#ff4d4d"; g.fill();
-      if (!bus) { // línea de la puerta
-        g.strokeStyle = "rgba(0,0,0,.22)"; g.lineWidth = Math.max(0.8, 0.02 * u);
-        g.beginPath(); g.moveTo(-0.05 * L * fx, yb - hb * 0.92); g.lineTo(-0.05 * L * fx, yb - 0.04 * u); g.stroke();
-      }
-    } else if (sa > 0) { // frente: faros y parrilla
-      const yb = (K * L) / 2, yl = yb - hb * 0.6;
-      for (const sg of [-1, 1]) {
-        rr(sg * W * 0.3 - 0.085 * u, yl - 0.065 * u, 0.17 * u, 0.13 * u, 0.05 * u, g); g.fillStyle = CONTORNO; g.fill();
-        rr(sg * W * 0.3 - 0.06 * u, yl - 0.045 * u, 0.12 * u, 0.09 * u, 0.04 * u, g); g.fillStyle = "#fff6b0"; g.fill();
-      }
-      rr(-W * 0.17, yl - 0.045 * u, W * 0.34, 0.09 * u, 0.03 * u, g); g.fillStyle = "#2b2733"; g.fill();
-    } else {             // parte de atrás: luces rojas y placa
-      const yb = (K * L) / 2, yl = yb - hb * 0.6;
-      for (const sg of [-1, 1]) {
-        rr(sg * W * 0.33 - 0.08 * u, yl - 0.06 * u, 0.16 * u, 0.12 * u, 0.04 * u, g); g.fillStyle = CONTORNO; g.fill();
-        rr(sg * W * 0.33 - 0.055 * u, yl - 0.04 * u, 0.11 * u, 0.08 * u, 0.03 * u, g); g.fillStyle = "#ff4d4d"; g.fill();
-      }
-      rr(-0.1 * u, yl - 0.04 * u, 0.2 * u, 0.08 * u, 0.02 * u, g); g.fillStyle = "#f4f1e6"; g.fill();
-    }
-    if (hor && !bus) { // montante central entre las ventanas (pared de cristal de la cabina)
-      const fx = ca > 0 ? 1 : -1, yc = (K * 0.8 * W) / 2;
-      g.strokeStyle = "rgba(30,25,45,.55)"; g.lineWidth = Math.max(1, 0.04 * u);
-      g.beginPath(); g.moveTo(-0.05 * L * fx, yc - hb - hc * 0.82); g.lineTo(-0.05 * L * fx, yc - hb); g.stroke();
-    }
-  }
-
-  // Flecha blanca con contorno oscuro grueso, apoyada en el techo (con sombrita)
-  const sw = hw * 0.42, x0 = ac - A / 2, x1 = ac + A / 2, hbx = x1 - Math.min(A * 0.48, hw * 1.5);
+  // Flecha blanca con contorno oscuro grueso, apoyada en la tapa (con sombrita)
+  const A = 0.55 * L, hw = W * 0.31, sw = hw * 0.42, x0 = -A / 2, x1 = A / 2, hbx = x1 - Math.min(A * 0.48, hw * 1.5);
   const flecha = (dy) => { g.beginPath();
     g.moveTo(x0, -sw + dy); g.lineTo(hbx, -sw + dy); g.lineTo(hbx, -hw + dy); g.lineTo(x1, dy);
     g.lineTo(hbx, hw + dy); g.lineTo(hbx, sw + dy); g.lineTo(x0, sw + dy); g.closePath(); };
-  base(techo + 0.015 * u);
+  base(h + 0.015 * u);
   flecha(0.04 * u); g.fillStyle = "rgba(0,0,0,.28)"; g.fill();
   flecha(0);
   g.fillStyle = "#fffdf6"; g.fill();
@@ -668,7 +587,7 @@ function pintarAuto(g, ds, c, ang, u, sx, sy, hz, alfa, det) {
   // Destello rojo cuando algo le estorba
   if (c.flash > 0) {
     const a = (0.6 * c.flash / 0.4).toFixed(2);
-    bloque(0.02 * u, techo, 0, 0, L, W, 0.22 * u, () => "rgba(255,50,50," + (a * 0.6).toFixed(2) + ")", "rgba(255,50,50," + a + ")", 8);
+    bloque(0.02 * u, h, L, W, r, () => "rgba(255,50,50," + (a * 0.6).toFixed(2) + ")", "rgba(255,50,50," + a + ")", 8);
   }
   g.setTransform(ds, 0, 0, ds, 0, 0);
   g.globalAlpha = 1;
@@ -688,9 +607,9 @@ function dibujoGuardado(c, dir, k) {
   if (sp) return sp;
   const ds = dpr, U = Math.pow(PASO_ZOOM, k) * ds, ang = dir * Math.PI / 2;
   const ca = Math.abs(Math.cos(ang)), sa = Math.abs(Math.sin(ang));
-  const L = (c.len - MARGEN_LARGO) * U, W = ANCHO_AUTO * U;
+  const L = (c.len - MARGEN_LARGO) * U * ESCALA_AUTO, W = ANCHO_AUTO * U * ESCALA_AUTO;
   const hx = (ca * L + sa * W) / 2 + 0.3 * U, gy = (TILT * (sa * L + ca * W)) / 2;
-  const arriba = gy + (ALTO_CARROCERIA + (c.len >= 3 ? ALTO_CAJA : ALTO_CABINA)) * U + 0.3 * U, abajo = gy + 0.35 * U;
+  const arriba = gy + ALTO_CUERPO * U + 0.3 * U, abajo = gy + 0.35 * U;
   const w = Math.ceil(2 * hx), h = Math.ceil(arriba + abajo);
   if (pixCache + w * h > MAX_PIXELES_CACHE) { cacheAutos.clear(); pixCache = 0; }
   const lienzo = document.createElement("canvas");
@@ -879,40 +798,36 @@ function pintarNombre() {
 }
 const hudNiveles = pintarNombre;
 
-// ----- Controles: tocar, arrastrar, pellizcar, rueda -----
+// ----- Controles: tocar (también con un pequeño arrastre) y rueda -----
 const dedos = new Map();
-let g = null;
+let g = null; // el toque en curso: { multi, p (dónde se presionó), auto (el auto que había ahí) }
 const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+// El auto que hay en un punto de la pantalla (se toca el auto, que se ve levantado del suelo), o null
+function autoEn(p) {
+  const [gx, gy] = suelo(p.x, p.y, ALTO_TOQUE);
+  const x = Math.floor(gx), y = Math.floor(gy);
+  if (x < 0 || y < 0 || x >= N || y >= N) return null;
+  const id = occ[y * N + x];
+  return id === -1 ? null : autos[id];
+}
 
+// Se actúa sobre el auto donde se PRESIONÓ y se ejecuta al SOLTAR: da igual si el mouse o el dedo se movieron o si se suelta en otro lugar
+// (así un clic «arrastrado» también cuenta). Solo se cancela con un segundo dedo o si el sistema cancela el toque.
 cv.addEventListener("pointerdown", (e) => {
-  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-  dedos.set(e.pointerId, pos(e));
-  g = { moved: dedos.size > 1, x0: pos(e).x, y0: pos(e).y };
-});
-cv.addEventListener("pointermove", (e) => {
-  if (!dedos.has(e.pointerId)) return;
-  const nuevo = pos(e), viejo = dedos.get(e.pointerId);
-  if (dedos.size === 1) {
-    if (!g.moved && Math.hypot(nuevo.x - g.x0, nuevo.y - g.y0) > 8) g.moved = true;
-    dedos.set(e.pointerId, nuevo); // la vista es fija: arrastrar ya no mueve el tablero (solo cancela el toque)
-  } else if (dedos.size === 2) {
-    g.moved = true; // pellizcar ya no hace zoom
-    dedos.set(e.pointerId, nuevo);
-  }
+  if (e.pointerType === "mouse" && e.button !== 0) return; // solo el botón izquierdo
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {} // el mouse puede salirse del lienzo y aun así se recibe el «soltar»
+  const p = pos(e);
+  dedos.set(e.pointerId, p);
+  g = { multi: dedos.size > 1, p, auto: dedos.size > 1 ? null : autoEn(p) };
 });
 function soltar(e) {
   if (!dedos.has(e.pointerId)) return;
   const eraUno = dedos.size === 1;
   dedos.delete(e.pointerId);
-  if (eraUno && g && !g.moved && e.type === "pointerup" && !pausado) {
-    const p = pos(e);
-    if (modoBomba) { tocarBomba(p); return; }
-    const [gx, gy] = suelo(p.x, p.y, ALTO_TOQUE); // se toca el auto, que se ve levantado del suelo
-    const x = Math.floor(gx), y = Math.floor(gy);
-    if (x >= 0 && y >= 0 && x < N && y < N) {
-      const id = occ[y * N + x];
-      if (id !== -1) tocarAuto(autos[id]);
-    }
+  if (eraUno && g && !g.multi && e.type === "pointerup" && !pausado) {
+    if (modoBomba) { tocarBomba(g.p); return; }
+    const a = g.auto;
+    if (a && autos[a.id] === a) tocarAuto(a); // «a» sigue siendo un auto de ESTE tablero (si se cambió de nivel mientras tanto, no se hace nada)
   }
 }
 cv.addEventListener("pointerup", soltar);
