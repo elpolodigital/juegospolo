@@ -1,14 +1,23 @@
 // Ruta: paperio/etapas-paperio.js
 // Etapas de Paperio para el mapa de niveles estándar (compartido/mapa-niveles.js).
 //
-// ORDEN: el estándar de compartido/etapas-mapa.js, sin «primeros»: empieza por el sureste de México (abajo a la derecha del mapa:
-// Quintana Roo, Yucatán, Campeche…) y sigue de SUR a NORTE y de derecha a izquierda hasta Baja California (arriba a la izquierda).
-// Los niveles se numeran de corrido, 100 por estado: el nivel 1 de Quintana Roo es el 1 y el 1 de Campeche es el 201.
-// Colima = estado 13 (niveles 1201-1300), Michoacán = 15 (1401-1500), Baja California Sur = 26 (2501-2600).
-// NO cambiar este orden después de publicar: movería de lugar los niveles que los jugadores ya pasaron.
+// MAPA ESTÁNDAR SOLO DE PAÍSES (ESTANDARES-juegos.md, sección 13 y A-bis): 195 países (México primero) × 20 niveles = 3 900 niveles, numerados de corrido
+// en el orden de PAISES_MUNDO (compartido/etapas-mapa.js). Los niveles 1 a 20 son de México, 21 a 40 de Guatemala, etc.
+// NO cambiar ese orden después de publicar: movería de lugar los niveles que los jugadores ya pasaron.
+//
+// TEMPORAL (mientras se crean los niveles de cada país): los 300 niveles que ya estaban hechos por estado (Colima, Baja California Sur y Campeche, 100 cada
+// uno) se reutilizan en orden como los niveles 1 a 300 del mapa. Siguen guardando su avance por estado (paperio_etapas). Del 301 en adelante: «por crear».
 import { crearEtapas } from "../compartido/etapas-mapa.js";
 
-export const ETAPAS = crearEtapas({ porEtapa: 100 });
+export const ETAPAS = crearEtapas({ porEtapa: 20, soloPaises: true });
+
+// Los tres archivos de niveles ya hechos, en el orden en que ocupan los niveles 1 a 300 del mapa
+export const LEGADO = [
+  { id: "col", nombre: "Colima" },
+  { id: "bcs", nombre: "Baja California Sur" },
+  { id: "camp", nombre: "Campeche" },
+];
+export const POR_LEGADO = 100; // niveles de cada archivo de LEGADO
 
 export const NOMBRES_CATEGORIA = { 1: "Muy fácil", 2: "Fácil", 3: "Media", 4: "Difícil", 5: "Muy difícil" };
 

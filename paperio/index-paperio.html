@@ -74,6 +74,7 @@
   <nav class="nav-juego cuadrada" aria-label="Navegación">
     <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
     <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Pausa" aria-label="Pausa" hidden><span class="b-ico">☰</span></button>
+    <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes"><span class="b-ico">⚙️</span></button>
   </nav>
   <!-- 👤 Sesión: arriba a la derecha, última cosa del menú principal -->
   <div class="hud hud-der columna" id="hudSesion">
@@ -89,14 +90,6 @@
 
   <div id="escena">
     <canvas id="lienzo" aria-label="Paperio: mantén pulsado y arrastra para moverte"></canvas>
-    <div class="pant-menu" id="inicio"> <!-- inicio con mapa (ESTANDARES 13.2): se ve una sola vez; sin título ni velo -->
-      <div class="ini-menu">
-        <button class="b3d txt b-morado ini-libre" id="btnLibre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
-        <button class="b3d txt b-verde ini-jugar" id="btnJugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
-        <button class="b3d txt b-azul ini-mapa" id="btnMapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
-        <button class="b3d txt b-cielo ini-ajustes" id="btnAjustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
-      </div>
-    </div>
     <div id="libre" hidden> <!-- ♾️ Modo libre: dificultad, nota, récord y Jugar -->
       <div class="panel">
         <h2>♾️ Modo libre</h2>

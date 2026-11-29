@@ -7,7 +7,7 @@
 // - El territorio vive en una rejilla fina (cada casilla es muy pequeña) que se dibuja estirada y suavizada,
 //   así los bordes se ven redondeados y no «cuadrados».
 import { NIVELES, crearForma } from "./niveles-paperio.js";
-import { ETAPAS, NOMBRES_CATEGORIA, JUGABLES, hayArchivo, datosEtapa, cargarEtapa } from "./etapas-paperio.js";
+import { ETAPAS, LEGADO, POR_LEGADO, NOMBRES_CATEGORIA, hayArchivo, datosEtapa, cargarEtapa } from "./etapas-paperio.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";
 import { modoPruebas } from "../compartido/configs.js";
 import { encolarPuntos } from "../compartido/cola-puntos.js";
@@ -148,26 +148,27 @@ try {
 } catch (e) {}
 
 // ----- Mapa de niveles estándar (compartido/mapa-niveles.js) -----
-// Los niveles se numeran de corrido: 100 por estado, en el orden de ETAPAS.estados (ver etapas-paperio.js).
-// El progreso se sigue guardando POR ESTADO (etapasHechas, «paperio_etapas»: no cambia nada de lo guardado); aquí se convierte
-// a { max, hecho } para el mapa. Los estados se abren en orden: «hecho» cuenta los niveles pasados hasta el primer estado sin terminar.
+// Mapa solo de países (20 niveles por país, ESTANDARES 13). TEMPORAL: los 300 niveles ya hechos por estado (LEGADO, 100 cada uno) son los niveles 1 a 300 del mapa.
+// El progreso se sigue guardando POR ESTADO (etapasHechas, «paperio_etapas»: no cambia nada de lo guardado); aquí se convierte a { max, hecho } para el mapa.
+// Los archivos se abren en orden: «hecho» cuenta los niveles pasados hasta el primero sin terminar.
 const SIN_NIVELES = "🚧 Los niveles todavía no están creados";
 const PRUEBAS = () => modoPruebas(usuario); // administrador con sesión, o localStorage.setItem("modo_pruebas", "1") en este dispositivo
-const globalDe = (id, k) => ETAPAS.baseEstado(ETAPAS.estados.findIndex((e) => e.id === id)) + k;
+const TOTAL_LEGADO = LEGADO.length * POR_LEGADO;
+const globalDe = (id, k) => LEGADO.findIndex((x) => x.id === id) * POR_LEGADO + k;
+// nivel n del mapa → { id del archivo, k = número dentro del archivo } (null si todavía no hay nivel creado)
+const legadoDe = (n) => { const i = Math.floor((n - 1) / POR_LEGADO); return i >= 0 && i < LEGADO.length ? { id: LEGADO[i].id, k: ((n - 1) % POR_LEGADO) + 1 } : null; };
 function progresoMapa() {
   let hecho = 0;
-  for (const e of ETAPAS.estados) { const h = Math.min(ETAPAS.porEtapa, etapasHechas[e.id] || 0); hecho += h; if (h < ETAPAS.porEtapa) break; }
-  // En modo pruebas todos los niveles de México están abiertos (los estados sin niveles todavía no se pueden pasar)
-  return { hecho, max: PRUEBAS() ? ETAPAS.nivelesMexico : Math.min(ETAPAS.total, hecho + 1) };
+  for (const x of LEGADO) { const h = Math.min(POR_LEGADO, etapasHechas[x.id] || 0); hecho += h; if (h < POR_LEGADO) break; }
+  // En modo pruebas todos los niveles ya creados están abiertos
+  return { hecho, max: PRUEBAS() ? TOTAL_LEGADO : Math.min(ETAPAS.total, hecho + 1) };
 }
 function nivelContinuar() {
   const p = progresoMapa();
   if (!PRUEBAS()) return p.max;
-  for (let i = 0; i < ETAPAS.numEstados; i++) { // en pruebas: el primer nivel sin pasar de un estado que ya tiene niveles
-    const id = ETAPAS.estados[i].id;
-    if (!JUGABLES.includes(id)) continue;
-    const h = etapasHechas[id] || 0;
-    if (h < ETAPAS.porEtapa) return ETAPAS.baseEstado(i) + h + 1;
+  for (const x of LEGADO) { // en pruebas: el primer nivel sin pasar de un archivo que ya tiene niveles
+    const h = etapasHechas[x.id] || 0;
+    if (h < POR_LEGADO) return globalDe(x.id, h + 1);
   }
   return p.max;
 }
@@ -1049,7 +1050,7 @@ function mostrarFin(titulo, datos) {
     fb("🛒 Tienda", abrirTienda);
   } else if (etapaNv) {
     const nv = etapaNv, g = globalDe(nv.etapa, nv.n), D = datosEtapa(nv.etapa);
-    const sig = ganado && D && nv.n < ETAPAS.porEtapa ? D.niveles[nv.n] : null; // el nivel nv.n + 1
+    const sig = ganado && D && nv.n < POR_LEGADO ? D.niveles[nv.n] : null; // el nivel nv.n + 1
     if (ganado && sig && sig.listo) principal("Siguiente nivel ▶", () => empezarNivelEtapa(sig, nv.etapa));
     else if (ganado) principal("🌊 Ver el mapa", () => irNiveles(g, true)); // última del estado (o la siguiente aún no existe): vuelve al mapa
     else principal("🔄 Repetir nivel", () => empezarNivelEtapa(nv, nv.etapa));
@@ -1129,37 +1130,36 @@ function abrirInfo() {
 const CLASE_CATEGORIA = { 1: "b-verde", 2: "b-azul", 3: "b-morado", 4: "b-oro", 5: "b-rojo" };
 const pidiendo = new Set();
 function infoNivel(n) {
-  const e = ETAPAS.etapaDe(n);
-  if (e.zona !== "mexico") return {};
-  const id = ETAPAS.estados[e.indice].id, D = datosEtapa(id);
-  if (!D) { // el archivo del estado todavía no se ha descargado: se pide una sola vez y se vuelve a pintar el mapa
+  const l = legadoDe(n);
+  if (!l) return {};
+  const id = l.id, D = datosEtapa(id);
+  if (!D) { // el archivo todavía no se ha descargado: se pide una sola vez y se vuelve a pintar el mapa
     if (hayArchivo(id) && !pidiendo.has(id)) { pidiendo.add(id); cargarEtapa(id).then(() => mapa.refrescar()).catch(() => {}).finally(() => pidiendo.delete(id)); }
     return {};
   }
-  const nv = D.niveles[e.k - 1];
+  const nv = D.niveles[l.k - 1];
   if (!nv) return {};
   return { sub: "★".repeat(nv.categoria), clase: CLASE_CATEGORIA[nv.categoria], aria: (nv.nombre ? nv.nombre + ", " : "") + NOMBRES_CATEGORIA[nv.categoria] };
 }
 let cargandoNivel = false;
 async function jugarNivelMapa(n) {
   if (cargandoNivel) return;
-  const e = ETAPAS.etapaDe(n), id = e.zona === "mexico" ? ETAPAS.estados[e.indice].id : null;
+  const l = legadoDe(n), id = l && l.id;
   if (!id || !hayArchivo(id)) { aviso(SIN_NIVELES); return; }
   cargandoNivel = true;
   try {
-    const D = await cargarEtapa(id), nv = D.niveles[e.k - 1];
+    const D = await cargarEtapa(id), nv = D.niveles[l.k - 1];
     if (!nv || !nv.listo) aviso(SIN_NIVELES); else empezarNivelEtapa(nv, id);
   } catch (err) { aviso("No se pudieron cargar los niveles. Revisa tu conexión y vuelve a intentar."); }
   finally { cargandoNivel = false; }
 }
 // 💰 Bonos del estado donde vas: se abren al pasar cada 10 niveles y se pueden repetir
 async function abrirBonos() {
-  const e = ETAPAS.etapaDe(nivelContinuar());
-  let id = e.zona === "mexico" ? ETAPAS.estados[e.indice].id : JUGABLES[JUGABLES.length - 1];
-  if (!JUGABLES.includes(id)) id = JUGABLES.find((x) => (etapasHechas[x] || 0) < ETAPAS.porEtapa) || JUGABLES[0];
+  const l = legadoDe(nivelContinuar());
+  const id = l ? l.id : LEGADO[LEGADO.length - 1].id;
   let D;
   try { D = await cargarEtapa(id); } catch (err) { aviso("No se pudieron cargar los niveles. Revisa tu conexión y vuelve a intentar."); return; }
-  const hechos = etapasHechas[id] || 0, nombreE = ETAPAS.estados.find((x) => x.id === id).nombre;
+  const hechos = etapasHechas[id] || 0, nombreE = LEGADO.find((x) => x.id === id).nombre;
   const botones = D.bonos.map((b) => {
     const abierto = PRUEBAS() || hechos >= b.despuesDe, btn = nodo("button", "b3d txt b-oro");
     btn.type = "button"; btn.disabled = !abierto;
@@ -1172,14 +1172,20 @@ async function abrirBonos() {
 const mapa = montarMapa({
   prefijo: "paperio",
   etapas: ETAPAS,
+  unPais: true,                 // el mapa abre directo en el país donde va el jugador (México si es nuevo): ESTANDARES 13.2
+  columnas: 5,
   progreso: progresoMapa,
   nivelContinuar,
   jugarNivel: jugarNivelMapa,
   infoNivel,
   leyenda: "El color y las estrellas son la dificultad: verde = muy fácil · rojo = muy difícil.",
-  botonesExtra: [{ icono: "💰", texto: "Bonos", clase: "b-oro", fn: abrirBonos }],
+  etiquetaContinuar: () => (progresoMapa().hecho === 0 ? "▶ Jugar" : "▶ Continuar"), // sin niveles pasados: «Jugar»
+  botonesExtra: [
+    { icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: mostrarLibre },        // arriba del mapa (13.2)
+    { icono: "💰", texto: "Bonos", clase: "b-oro", fn: abrirBonos },
+  ],
   alInfo: abrirInfo,
-  alCambiarVista: () => { navTxt = ""; }, // vuelve a rotular el ☰
+  alCambiarVista: () => { navTxt = ""; }, // vuelve a rotular ☰ / ⚙️
 });
 // Sale de la partida en curso (por la pausa) sin dejar el juego «jugando» detrás del mapa o del menú
 function salirDePartida() { pausado = false; ganado = false; if (estado === "jugando") estado = "fin"; }
@@ -1187,24 +1193,20 @@ function salirDePartida() { pausado = false; ganado = false; if (estado === "jug
 function irNiveles(g, alcanzado) {
   salirDePartida();
   etapaNv = null; bono = null; simple = null;
-  $("inicio").hidden = true; $("fin").hidden = true; $("libre").hidden = true;
+  $("fin").hidden = true; $("libre").hidden = true;
   mapa.abrir(g, alcanzado);
 }
 
-// ----- Pantalla de inicio (estándar 13.2, se ve UNA vez al abrir): ♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes -----
-function mostrarInicio() {
+// ----- Primera pantalla = el mapa (estándar 13.2, 27 nov 2026): NO hay pantalla de inicio. El mapa abre en el país del jugador (México si es nuevo),
+// con «▶ Jugar» / «▶ Continuar» al centro y 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · 💰 Bonos · ℹ️ Info arriba (los pone compartido/mapa-niveles.js) -----
+function irAlMapa() {
   const eraJuego = !!(simple || bono || etapaNv);
   salirDePartida();
   simple = null; bono = null; etapaNv = null;
-  if (estado !== "demo" || eraJuego) iniciar(true); // de fondo se ve una demostración
-  $("fin").hidden = true; $("libre").hidden = true; mapa.cerrar();
-  $("inicio").hidden = false;
+  if (estado !== "demo" || eraJuego) iniciar(true); // detrás del mapa queda la demostración parada
+  $("fin").hidden = true; $("libre").hidden = true;
+  mapa.abrir();
 }
-// ▶ Jugar = el nivel que toca; mientras no se haya pasado ninguno, abre el mapa en el nivel 1 (13.2)
-$("btnJugar").addEventListener("click", () => (progresoMapa().hecho === 0 ? irNiveles(1) : jugarNivelMapa(nivelContinuar())));
-$("btnLibre").addEventListener("click", mostrarLibre);
-$("btnMapa").addEventListener("click", () => irNiveles(nivelContinuar()));
-$("btnAjustes").addEventListener("click", abrirAjustes);
 
 // ----- Instalar SOLO este juego (manifest-paperio.webmanifest + sw-paperio.js; no baja ningún otro juego del portal) -----
 // ES_APP_SOLA = abierto desde SU PROPIO ícono instalado (start_url trae «?app=1»; se recuerda en sessionStorage por si se recarga). Ahí el portal no existe:
@@ -1233,7 +1235,7 @@ async function instalarJuego() {
 
 // ⚙️ Ajustes (13.8): se abre solo desde la pantalla de inicio. Contenido: 📲 Instalar solo este juego · madera clara/oscura.
 // Pendiente: 🗑️ Borrar historial (solo pruebas) y 💾 Copia de seguridad.
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) {
   const nota = parrafo(""); nota.hidden = true;
   notaInstalar = (t) => { nota.textContent = t; nota.hidden = !t; };
   const cuerpo = [nota];
@@ -1249,7 +1251,7 @@ function abrirAjustes() {
   pintar(document.documentElement.classList.contains("oscura"));
   madera.addEventListener("click", () => import("../compartido/fondo-madera.js").then((m) => { m.alternarMadera(); pintar(m.maderaOscura()); }).catch(() => {}));
   cuerpo.push(madera);
-  ventana("⚙️ Ajustes", cuerpo, "Cerrar", () => { notaInstalar = () => {}; });
+  ventana("⚙️ Ajustes", cuerpo, "Cerrar", () => { notaInstalar = () => {}; if (alCerrar) alCerrar(); });
 }
 
 // ----- Modo libre: pantalla propia con la dificultad, la nota, el récord y «▶ Jugar» -----
@@ -1277,7 +1279,7 @@ function pintarLibre() {
 }
 function mostrarLibre() {
   salirDePartida();
-  $("inicio").hidden = true; $("fin").hidden = true; mapa.cerrar();
+  $("fin").hidden = true; mapa.cerrar();
   pintarLibre();
   $("libre").hidden = false;
 }
@@ -1286,7 +1288,7 @@ function empezarSimple() {
   bono = null; etapaNv = null;
   simple = { nombre: "Libre · " + d.nombre, bots: d.bots, meta: Infinity, dificultad: d.dificultad, rasgos: d.rasgos, forma: MUNDO_SIMPLE };
   ganado = false;
-  $("inicio").hidden = true; $("libre").hidden = true; $("fin").hidden = true;
+  $("libre").hidden = true; $("fin").hidden = true;
   iniciar(false);
   $("stNivel").textContent = "Libre";
 }
@@ -1296,14 +1298,14 @@ $("libreJugar").addEventListener("click", empezarSimple);
 function empezarNivelEtapa(nv, id) {
   etapaNv = { ...nv, etapa: id }; simple = null; bono = null; ganado = false;
   mapa.cerrar();
-  $("inicio").hidden = true; $("libre").hidden = true; $("fin").hidden = true;
+  $("libre").hidden = true; $("fin").hidden = true;
   iniciar(false);
   $("stNivel").textContent = "Nv " + nv.n;
 }
 function empezarBono(b) {
   bono = b; simple = null; etapaNv = null; ganado = false;
   mapa.cerrar();
-  $("inicio").hidden = true; $("libre").hidden = true; $("fin").hidden = true;
+  $("libre").hidden = true; $("fin").hidden = true;
   iniciar(false);
   $("stNivel").textContent = b.nombre;
 }
@@ -1322,35 +1324,43 @@ const pausaNiveles = crearMenuPausa({
   extras: () => [
     { icono: "🔄", texto: bono ? "Reiniciar bono" : "Reiniciar nivel", ayuda: "Vuelves a empezar " + (bono ? "este bono." : "este nivel con tus puntos de antes."), alElegir: reiniciar },
     { icono: "📋", texto: "Niveles", ayuda: "Vas a la zona de niveles. Se pierde lo avanzado en este nivel.", alElegir: () => irNiveles(nivelDePartida()) },
+    { icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaActual().abrir() }) }, // la pausa vuelve al cerrarlos (13.6)
   ],
   ayudaSalir: "Se pierde lo avanzado en este nivel.",
-  alSalir: mostrarInicio,
+  alSalir: irAlMapa,
 });
 // En Modo libre solo Continuar y «Salir a elegir dificultad»
 const pausaLibre = crearMenuPausa({
   puedeAbrir: () => enPartida() && !!simple,
   alAbrir: alAbrirPausa,
   alContinuar: alContinuarPausa,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaActual().abrir() }) }],
   textoSalir: "Salir a elegir dificultad",
   ayudaSalir: "La partida termina; se guarda tu mejor territorio.",
   alSalir: () => { registrarLibre(maxPct); mostrarLibre(); },
 });
 const pausaActual = () => (simple ? pausaLibre : pausaNiveles);
-const btnMenu = $("btn-menu"), txtMenu = $("txt-menu");
+const btnMenu = $("btn-menu"), btnAjustes = $("btn-ajustes");
 let navTxt = "";
 function actualizarNav() {
-  const enInicio = !$("inicio").hidden, p = enPartida();
-  $("hudDatos").hidden = estado !== "jugando"; // los marcadores solo se ven jugando (no sobre los menús)
-  $("stMonedas").hidden = !!simple;            // el Modo libre no da monedas
-  $("hudSesion").hidden = !enInicio;           // 👤 Iniciar sesión: solo en el menú principal
-  const k = enInicio ? "x" : p ? "p" : "m";
+  const p = enPartida(), enMapa = mapa.abierto(), enLibre = !$("libre").hidden;
+  const sinMenu = enMapa && mapa.esPrincipal();   // vista principal del mapa = menú principal: ahí no hay ☰ y en su lugar va ⚙️ (13.3)
+  $("hudDatos").hidden = estado !== "jugando";    // los marcadores solo se ven jugando (no sobre los menús)
+  $("stMonedas").hidden = !!simple;               // el Modo libre no da monedas
+  $("hudSesion").hidden = !(enMapa || enLibre);   // 👤 Iniciar sesión: en el mapa y en las opciones del Modo libre
+  const k = [p, sinMenu, enMapa, enLibre].join();
   if (k === navTxt) return;
   navTxt = k;
-  btnMenu.hidden = enInicio; // en el menú principal del juego no se muestra
-  txtMenu.textContent = p ? "Pausa" : "Atrás";
-  btnMenu.title = p ? "Pausa" : "Volver al menú principal";
+  btnMenu.hidden = sinMenu; btnAjustes.hidden = !sinMenu;
+  const t = p ? "Pausa" : enMapa ? "Atrás" : "Volver al menú principal";
+  btnMenu.title = t; btnMenu.setAttribute("aria-label", t);
 }
-btnMenu.addEventListener("click", () => { if (enPartida()) pausaActual().abrir(); else mostrarInicio(); });
+btnAjustes.addEventListener("click", () => abrirAjustes());
+btnMenu.addEventListener("click", () => {
+  if (enPartida()) pausaActual().abrir();
+  else if (mapa.abierto() && !mapa.esPrincipal()) mapa.principal(); // vistas internas del mapa: Atrás = vista del país
+  else irAlMapa();
+});
 document.addEventListener("visibilitychange", () => { if (document.hidden) pausaActual().abrir(); }); // al cambiar de pestaña se pausa sola
 
 
@@ -1582,5 +1592,5 @@ function bucle(ts) {
 
 ajustar();
 iniciar(true);
-mostrarInicio(); // al abrir el juego se muestra el menú principal
+irAlMapa(); // al abrir el juego se ve directo el mapa (México si es nuevo)
 requestAnimationFrame((ts) => { ultimo = ts; bucle(ts); });
