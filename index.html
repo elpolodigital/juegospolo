@@ -51,6 +51,11 @@
     body { min-height: 100dvh; background: #ffffff; }
     html[data-tema="oscuro"] body { background: radial-gradient(ellipse at 50% 0%, #23252b, #101114 70%) fixed; }
 
+    /* ----- Logo del portal, redondo, lo primero que se ve arriba de todo ----- */
+    .portada { display: flex; justify-content: center; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 6px; }
+    .portada-logo { width: clamp(84px, 24vw, 112px); height: clamp(84px, 24vw, 112px); border-radius: 50%; object-fit: cover; background: #0b0d3d;
+      border: 4px solid var(--fondo); box-shadow: 0 0 0 3px var(--acento), 0 6px 14px rgba(0,0,0,.25); }
+
     /* ----- Botones grandes de zona (arriba de todo) ----- */
     .zonas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 900px; margin: 0 auto; padding: 12px 16px 4px; }
     .zona-btn {
@@ -153,6 +158,11 @@
   </style>
 </head>
 <body>
+  <!-- Logo del portal (foto redonda): imagenes/logo-portal.webp; si no carga, el icono de la app; si tampoco, se oculta -->
+  <div class="portada">
+    <img class="portada-logo" src="imagenes/logo-portal.webp" alt="Portal de Juegos El Polo" width="112" height="112" decoding="async"
+      onerror="if(!this.dataset.f){this.dataset.f=1;this.src='iconos/icono-192.png'}else{this.hidden=true}" />
+  </div>
   <!-- Barra superior: botón ☰ (abre el panel de la izquierda) y enlaces a las redes sociales (se llenan desde «REDES» en el script de abajo) -->
   <div class="topbar">
     <button class="btn-menu" id="btnMenu" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="panel"><span></span><span></span><span></span></button>
