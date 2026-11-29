@@ -67,9 +67,12 @@ import { encolarPuntos, leerCola, guardarCola } from "../compartido/cola-puntos.
 import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
+import { crearCelebracion } from "../compartido/celebracion-estrellas.js";
 import { NIVELES, POR_ETAPA, monedasDe } from "./niveles-2agario.js";
 
 const MOSTRAR_BORRAR_HISTORIAL = false;   // BOTÓN DE PRUEBAS en ⚙️ Ajustes («Borrar todo el historial y reiniciar»). Ponlo en true solo mientras pruebas; debe quedar en false al publicar (13.8)
+const CELEBRAR = true;                   // true = al pasar un nivel salen las estrellas y las monedas viajan al chip (13.5). false = solo se abre el mapa
+const PROBAR_NIVELES = false;            // BOTÓN DE PRUEBAS: mientras los niveles no existan, tocar un nivel del mapa lo da por pasado con 1 a 6 estrellas al azar, para ver la celebración. Debe quedar en false al publicar
 const PUNTOS_LIBRE = true;                // true = el Modo libre sigue dando puntos de perfil por masa máxima (Agario premia por partida: sección 12). false = sin puntos (estándar 7.2)
 let reiniciando = false;                  // true mientras se borra el historial: la sincronización con la nube no vuelve a traer lo borrado
 let enviadosPerfil = 0;
@@ -108,7 +111,7 @@ window.addEventListener("resize", ajustar);
 ajustar();
 
 // ---------- Progreso (local primero; se sincroniza con la cuenta de Google si hay internet y sesión) ----------
-// { v: 1, hechos: NÚMERO = nivel más alto pasado (0 = ninguno; los niveles se abren en orden), libre: { "<dificultad 0-4>": masa máxima } }
+// { v: 1, hechos: NÚMERO = nivel más alto pasado (0 = ninguno; los niveles se abren en orden), est: { "<nivel>": mejor escalón 1-6 (1-3 doradas, 4-6 moradas) }, libre: { "<dificultad 0-4>": masa máxima } }
 // El récord de antes (clave «agario_record», un solo número) pasa a «Normal» (2), que era la dificultad que ya jugaban; también se lee así de la nube.
 const VERSION_PROG = 1;
 const CLAVE = ID + "_progreso";
@@ -117,9 +120,11 @@ function limpiar(p) {
   if (!p || typeof p !== "object") return null;
   const libre = {};
   for (let d = 0; d < DIFICULTADES.length; d++) { const m = Math.round(Number(p.libre && p.libre[d])); if (m > 0) libre[d] = m; }
-  return { v: VERSION_PROG, hechos: Math.max(0, Math.min(TOTAL, Math.floor(Number(p.hechos)) || 0)), libre };
+  const est = {};
+  if (p.est && typeof p.est === "object") for (const k in p.est) { const n = Math.floor(Number(k)), e = Math.floor(Number(p.est[k])); if (n >= 1 && n <= TOTAL && e >= 1) est[n] = Math.min(6, e); }
+  return { v: VERSION_PROG, hechos: Math.max(0, Math.min(TOTAL, Math.floor(Number(p.hechos)) || 0)), est, libre };
 }
-let prog = { v: VERSION_PROG, hechos: 0, libre: {} }, nube = null;
+let prog = { v: VERSION_PROG, hechos: 0, est: {}, libre: {} }, nube = null;
 try { prog = limpiar(JSON.parse(localStorage.getItem(CLAVE))) || prog; } catch (e) {}
 try {
   const viejo = Math.round(Number(localStorage.getItem("agario_record")) || 0);
@@ -889,10 +894,10 @@ function aviso(texto) {
 // ----- Monedas (chip dorado, sección 3): las dan los niveles, solo la primera vez. Aún no hay niveles, así que valen 0 -----
 const fmtNum = (x) => Number(x).toLocaleString("es-MX");
 function totalMonedas() { let s = 0; for (let i = 0; i < prog.hechos; i++) s += monedasDe(i); return s; }
-function pintarMonedas() {
+function pintarMonedas(valor) {                              // sin valor (o null) = el saldo real; la celebración pasa números para subirlo de 1 en 1
   const ico = document.createElement("span");
   ico.className = "moneda";                                  // moneda dibujada con CSS (compartido/inmersivo.css)
-  $("monedas").replaceChildren(ico, document.createTextNode(fmtNum(totalMonedas())));
+  $("monedas").replaceChildren(ico, document.createTextNode(fmtNum(valor == null ? totalMonedas() : valor)));
 }
 // El chip vive arriba a la derecha (bajo la sesión) y, dentro de una partida, pasa a la izquierda de la barra de arriba al centro
 function ubicarMonedas() {
@@ -915,8 +920,21 @@ const mapa = montarMapa({
   alCambiarVista: (esPrincipal) => { mapaEnPrincipal = esPrincipal; pintarBotonMenu(); },
   progreso: () => { const h = hechoMax(); return { hecho: h, max: Math.min(TOTAL, h + 1) }; },
   jugarNivel: (n) => jugarNivel(n - 1),
-  infoNivel: (n) => (NIVELES[n - 1] ? { sub: "", aria: "" } : { sub: "🚧", aria: "todavía no está creado" }),   // 🚧 mientras el nivel no exista
+  infoNivel: (n) => {
+    const e = prog.est[n] || 0;
+    if (e) return { sub: "", aria: e + (e === 1 ? " estrella" : " estrellas"), estrellasHtml: estrellasHtml(e) };   // nivel pasado: sus estrellas
+    return NIVELES[n - 1] ? { sub: "", aria: "" } : { sub: "🚧", aria: "todavía no está creado" };               // 🚧 mientras el nivel no exista
+  },
 });
+// Estrellitas de un escalón (1-6): 1 a 3 doradas; 4 a 6 = las tres, con 1 a 3 moradas que reemplazan a las doradas
+function estrellasHtml(escalon) {
+  const doradas = Math.min(escalon, 3), moradas = Math.max(0, escalon - 3);
+  let h = "";
+  for (let k = 0; k < 3; k++) h += '<span class="est ' + (k < moradas ? "mor" : k < doradas ? "oro" : "vacia") + '"></span>';
+  return h;
+}
+// Celebración (13.5.1): estrellas que vuelan, país que hace «pop» y monedas que viajan al chip. Se crea justo después del mapa.
+const cel = crearCelebracion({ mapa, chipMonedas: () => $("monedas"), pintarMonedas: (v) => pintarMonedas(v), totalMonedas: () => totalMonedas() });
 // n = nivel cuya etapa se abre (por defecto, el que toca); alcanzado = true abre la vista principal de su zona (se ve subir el agua)
 function abrirMapa(n, alcanzado) { mostrar("pantalla-niveles"); mapa.abrir(n || Math.min(TOTAL, hechoMax() + 1), alcanzado); pintarBotonMenu(); }   // pintarBotonMenu: ya con el mapa abierto, ☰ oculto y ⚙️ visible
 
@@ -942,7 +960,8 @@ function mostrar(nombre) {
   $("barra-fila").hidden = $("barra-juego").hidden = $("cuadros").hidden = !enJuego;
   $("btn-mapa-juego").hidden = modo === "libre";              // el 🗺️ solo en los niveles
   if (!enJuego) { $("fin").hidden = true; $("dividir").classList.remove("activo"); }
-  ubicarMonedas(); pintarMonedas(); pintarBotonMenu();
+  if (enJuego) { cel.quitar(); cel.quitarTexto(); }              // al empezar una partida se corta la celebración (el chip vuelve al saldo real)
+  ubicarMonedas(); if (!cel.activa()) pintarMonedas(); pintarBotonMenu();   // con la celebración en pantalla el chip lo mueve ella
   if (nombre === "pantalla-libre") pintarLibre();
 }
 
@@ -971,8 +990,29 @@ function pintarLibre() {
 // ----- Empezar una partida -----
 function jugarNivel(i) {
   if (!(i >= 0 && i < TOTAL) || i > hechoMax()) return;
-  if (!NIVELES[i]) { aviso("🚧 Los niveles todavía no están creados"); return; }
+  if (!NIVELES[i]) {
+    if (PROBAR_NIVELES) { terminarNivel(i, 1 + Math.floor(Math.random() * 6)); return; }   // solo pruebas: da el nivel por pasado para ver la celebración
+    aviso("🚧 Los niveles todavía no están creados"); return;
+  }
   aviso("🚧 Este nivel todavía no se puede jugar");           // las mecánicas de los niveles se definen después (sección 10); aquí se armará la partida con modo = "nivel"
+}
+// Al ganar un nivel (13.5.1): (a) guardar nivel, estrellas y monedas, (b) pintar el chip con el saldo real, (c) celebrar. escalon: 1 a 6 (1-3 doradas, 4-6 moradas).
+// Las monedas y el punto del portal se dan solo la PRIMERA vez que se pasa el nivel. Repetir sin mejorar las estrellas no celebra: solo vuelve al mapa.
+function terminarNivel(i, escalon) {
+  const n = i + 1, primera = n > prog.hechos, antes = prog.est[n] || 0;
+  escalon = Math.max(1, Math.min(6, Math.floor(escalon) || 1));
+  const monedas = primera ? monedasDe(i) : 0, monedasAntes = totalMonedas();
+  if (primera) {
+    prog.hechos = n;
+    import("../compartido/cola-puntos.js").then((m) => { if (m.encolarNivel) { m.encolarNivel(ID); return import("../compartido/progreso.js").then((p) => p.vaciarPuntos()); } }).catch(() => {});   // 1 punto de portal por nivel (sección 12)
+  }
+  if (escalon > antes) prog.est[n] = escalon;
+  guardarProg();                                              // (a)
+  estado = "fin"; pausado = true;                             // el mundo se detiene detrás de la celebración
+  pintarMonedas();                                            // (b)
+  const abrir = () => abrirMapa(n, true);                     // el mapa se abre DESPUÉS de guardar: así se ve subir el agua
+  if (!CELEBRAR || (!primera && escalon <= antes)) { abrir(); return; }
+  cel.celebrar({ estrellas: Math.min(escalon, 3), moradas: Math.max(0, escalon - 3), monedas, monedasAntes, abrirMapa: abrir });   // (c)
 }
 function jugarLibre() {
   modo = "libre"; cfg = DIFICULTADES[libreDif]; guardarLibre();
@@ -1057,7 +1097,7 @@ async function instalarJuego() {
 // (si no, la sincronización lo volvería a traer). NO toca los puntos que el perfil del portal ya recibió. Devuelve true (también en la cuenta), false (no se pudo en la cuenta) o null (sin sesión).
 async function borrarHistorial() {
   reiniciando = true;
-  const vacio = { v: VERSION_PROG, hechos: 0, libre: {} };
+  const vacio = { v: VERSION_PROG, hechos: 0, est: {}, libre: {} };
   prog = vacio;
   try { for (const k of [CLAVE, CLAVE_LIBRE, "agario_record"]) localStorage.removeItem(k); } catch (e) {}
   try { guardarCola(leerCola().filter((e) => e.j !== ID)); } catch (e) {}
@@ -1180,13 +1220,16 @@ import("../compartido/progreso.js").then((m) => {
       if (!a && !b) return null;
       const libre = {};
       for (let d = 0; d < DIFICULTADES.length; d++) { const r = mayor(a && a.libre[d], b && b.libre[d]); if (r > 0) libre[d] = r; }
-      return { v: VERSION_PROG, hechos: mayor(a && a.hechos, b && b.hechos), libre };
+      const est = {};                                         // estrellas: gana el mejor escalón de cada nivel
+      for (const x of [a, b]) if (x) for (const k in x.est) est[k] = mayor(est[k], x.est[k]);
+      return { v: VERSION_PROG, hechos: mayor(a && a.hechos, b && b.hechos), est, libre };
     },
     alCambiar: (v) => {
       prog = limpiar(v) || prog;
       mapa.refrescar();                                       // si el mapa está abierto, se redibuja con el progreso de la cuenta
       if (pantalla === "pantalla-libre") pintarLibre();
-      pintarMonedas(); pintarRecord();
+      if (!cel.activa()) pintarMonedas();
+      pintarRecord();
     },
   });
   nube.guardado(); // sube lo que ya hubiera en el dispositivo

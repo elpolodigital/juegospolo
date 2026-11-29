@@ -9,6 +9,15 @@
 - **Si ya estaba instalada** la app de Agario vieja (scope `/agario/`), hay que desinstalarla e instalar de nuevo.
 - Sin probar en navegador/celular.
 
+## Celebración de estrellas y monedas (28 nov 2026)
+- Conectada con la receta 13.5.1 (`compartido/celebracion-estrellas.js`; los tiempos se ajustan allá). En `juego-2agario.js`: `cel = crearCelebracion(...)` justo después de `montarMapa`, y `terminarNivel(i, escalon)` que hace, **en este orden**: (a) guarda nivel, estrellas y monedas, (b) pinta el chip con el saldo real, (c) `cel.celebrar(...)` con el mapa abriéndose después (`abrirMapa(n, true)`, así sube el agua).
+- **Escalón 1 a 6** = estrellas: 1-3 doradas; 4-6 las tres con 1-3 moradas. Monedas (`monedasDe`, provisional 15) y 1 punto de portal (`encolarNivel`) **solo la primera vez**. Repetir sin mejorar las estrellas no celebra, solo vuelve al mapa.
+- Progreso: el objeto guarda ahora `est: { "<nivel>": mejor escalón }` (la nube une tomando el mejor de cada nivel). Los botones de nivel del mapa muestran sus estrellitas.
+- `mostrar()` no repinta el chip mientras la celebración está activa; al empezar una partida llama `cel.quitar()` y `cel.quitarTexto()`.
+- Constantes: `CELEBRAR = true` (apagarla) y **`PROBAR_NIVELES`** (pruebas: tocar un nivel lo da por pasado con 1 a 6 estrellas al azar; **debe quedar en `false` al publicar**). Para repetir la prueba desde cero: `MOSTRAR_BORRAR_HISTORIAL = true` → ⚙️ Ajustes → 🗑️.
+- `sw-2agario.js` VERSION 2 (entra `celebracion-estrellas.js`).
+- **Pendiente:** cuando existan los niveles (sección 10), llamar `terminarNivel(i, escalon)` desde la partida al cumplir la meta; el escalón depende de las metas que se definan.
+
 # (Texto anterior) Agario: inicio con mapa (24 nov 2026)
 
 Se aplicó el **inicio con mapa** (ESTANDARES-juegos.md, sección 13) y la configuración inmersiva. **Los niveles todavía no están creados** (sección 10: primero los estándares).
