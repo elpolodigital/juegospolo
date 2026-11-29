@@ -1,0 +1,37 @@
+{
+  "id": "juego-buscaminas-el-polo",
+  "name": "Buscaminas",
+  "short_name": "Buscaminas",
+  "description": "Buscaminas: despeja el tablero sin pisar ninguna mina, en niveles por países y en un modo libre sin fin.",
+  "lang": "es",
+  "start_url": "./index-buscaminas.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d9a866",
+  "theme_color": "#d9a866",
+  "icons": [
+    {
+      "src": "icono-192-buscaminas.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-512-buscaminas.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-maskable-512-buscaminas.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "games",
+    "entertainment"
+  ]
+}
