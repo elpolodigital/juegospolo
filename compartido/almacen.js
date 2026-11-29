@@ -17,7 +17,7 @@
 // Qué se copia: SOLO las claves de progreso de los juegos, que por convención terminan en _v1, _v2…
 // (por ejemplo «rubik_progreso_v1», «puntos_pendientes_v1») más «fondo_madera» y las del Ajedrez. Si un juego guarda con otro nombre de clave,
 // agrégalo a CLAVES_EXTRA. Para ver qué claves hay: consola del navegador → Object.keys(localStorage).
-// OJO: si el portal vive en elpologr.github.io/..., TODOS tus sitios de ese dominio comparten localStorage; por eso se filtra por nombre.
+// OJO: si el portal vive en elpolodigital.github.io/juegospolo/..., TODOS tus sitios de ese dominio comparten localStorage; por eso se filtra por nombre.
 
 const PATRON_CLAVES = /_v\d+$/;
 const CLAVES_EXTRA = [
@@ -28,6 +28,9 @@ const CLAVES_EXTRA = [
   "ajedrez:ganados", "ajedrez:mapa", "ajedrez:nivel", "ajedrez:color",
   // Solitario guarda con «solitario-nombre» (con guion, sin _v1). Su Modo libre usa «solitario_libre_v1», que ya entra por el patrón
   "solitario-niveles", "solitario-tiempos", "solitario-monedas", "solitario-nube",
+  // Progreso principal de estos juegos: se guardan SIN «_vN», así que hay que anotarlos aquí (si no, la copia de seguridad solo llevaría sus partidas guardadas y el Modo libre)
+  "deslizante_progreso",
+  "estacionamiento-progreso", "estacionamiento-cartera",
 ];
 const EXCLUIR = ["almacen_estado_v1"];          // lo que guarda este mismo módulo (fechas de última copia y de la invitación)
 const APP = "poloaijuegos";

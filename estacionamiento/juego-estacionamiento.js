@@ -2,7 +2,7 @@
 // Saca todos los autos de un estacionamiento cuadrado (vista 2.5D: cuadrícula recta con cámara elevada e inclinada). Los 10 primeros niveles suben de 6×6 a 10×10 y el resto son 10×10.
 // - Cada auto avanza solo hacia donde apunta su flecha; si algo le estorba, no se mueve.
 // - Los autos salen del tablero EN LÍNEA RECTA por su propia fila o columna (sin vía, sin salidas en las esquinas y sin giros) y se desvanecen al alejarse.
-// - INICIO CON MAPA (ESTANDARES-juegos.md, sección 13): pantalla de inicio → mapa de un país (menú principal) → nivel; ♾️ Modo libre con partidas guardadas y ⚙️ Ajustes.
+// - INICIO CON MAPA (ESTANDARES-juegos.md, sección 13): abre directo en el mapa de un país (menú principal; sin pantalla de inicio) → nivel; ♾️ Modo libre con partidas guardadas y ⚙️ Ajustes.
 // - Hay 3 900 niveles: 195 países × 20 (México es el país 1; mapa solo de países, ESTANDARES-juegos.md A-bis). Todos salen de niveles-estacionamiento.js: tamaño, autos y premio dependen solo del número
 //   de nivel, y siempre tienen solución (cada auto se coloca con su camino libre respecto a los ya colocados).
 
@@ -933,21 +933,23 @@ addEventListener("resize", () => {
 });
 
 // ----- Pantallas, botón ☰ y menú de pausa (ESTANDARES-juegos.md, 13.1 y 13.3) -----
-// Pantallas: «pantalla-inicio» (una sola vez, al abrir), «pantalla-libre» (opciones del Modo libre), «juego» (el tablero) y el mapa (encima de todo: es el menú principal).
-// ☰: oculto en la pantalla de inicio y en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Volver al menú principal» en un nivel y en las opciones del
+// Pantallas: «pantalla-libre» (opciones del Modo libre), «juego» (el tablero) y el mapa (encima de todo: es lo PRIMERO que se ve al abrir y el menú principal).
+// ☰: oculto en la vista principal del mapa (ahí se ve ⚙️ en su lugar); «Atrás» en las vistas internas del mapa; «Volver al menú principal» en un nivel y en las opciones del
 // Modo libre; «Pausa» en una partida del Modo libre.
 const btnMenu = $("btn-menu");
 let mapaEnPrincipal = true; // ¿el mapa está en su vista principal (la del país)? Ahí el ☰ no se ve
 function pintarBotonMenu() {
   const enMapa = mapa.abierto();
-  btnMenu.hidden = !$("pantalla-inicio").hidden || (enMapa && mapaEnPrincipal);
+  const sinMenu = enMapa && mapaEnPrincipal; // vista principal del mapa: sin ☰ y con ⚙️ en su lugar (nunca los dos a la vez)
+  btnMenu.hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
   const texto = enMapa ? "Atrás" : !$("escena").hidden && modo === "libre" ? "Pausa" : "Volver al menú principal";
   btnMenu.innerHTML = '<span class="b-ico">☰</span>'; // cuadrado, solo icono: el texto va en title y aria-label
   btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
 }
 function mostrar(nombre) {
   const enJuego = nombre === "juego";
-  for (const p of ["pantalla-inicio", "pantalla-libre"]) $(p).hidden = p !== nombre;
+  $("pantalla-libre").hidden = nombre !== "pantalla-libre";
   for (const id of ["escena", "cuadros", "boosts", "barra-nivel"]) $(id).hidden = !enJuego;
   if (!enJuego) { $("victoria").hidden = true; $("derrota").hidden = true; pausado = false; salirModoQuitar(); salirModoBomba(); }
   if (nombre !== "pantalla-niveles") mapa.cerrar();
@@ -1044,6 +1046,7 @@ const pausaSalir = crearMenuPausa({ // niveles
   puedeAbrir: () => !$("escena").hidden && modo !== "libre",
   alAbrir: alAbrirPausa,
   alContinuar: reanudarJuego,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaSalir.abrir() }) }], // la pausa no se suelta: al cerrar Ajustes vuelve
   alSalir: () => { pausado = false; abrirMapa(nivel, false); },
 });
 const pausaLibre = crearMenuPausa({ // Modo libre (con «Guardar partida»)
@@ -1054,11 +1057,14 @@ const pausaLibre = crearMenuPausa({ // Modo libre (con «Guardar partida»)
   puedeAbrir: () => !$("escena").hidden && modo === "libre",
   alAbrir: alAbrirPausa,
   alContinuar: reanudarJuego,
-  extras: () => (ganado || perdido ? [] : [{
-    icono: "💾", texto: "Guardar partida", clase: "b-oro",
-    ayuda: partidaId ? "Actualiza la partida que ya habías guardado." : leerPartidas().length + " de " + MAX_PARTIDAS + " partidas guardadas.",
-    alElegir: accionGuardar,
-  }]),
+  extras: () => [
+    ...(ganado || perdido ? [] : [{
+      icono: "💾", texto: "Guardar partida", clase: "b-oro",
+      ayuda: partidaId ? "Actualiza la partida que ya habías guardado." : leerPartidas().length + " de " + MAX_PARTIDAS + " partidas guardadas.",
+      alElegir: accionGuardar,
+    }]),
+    { icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaLibre.abrir() }) }, // la pausa no se suelta: al cerrar Ajustes vuelve
+  ],
   alSalir: () => { pausado = false; mostrar("pantalla-libre"); },
 });
 $("barra-juego").addEventListener("click", () => (modo === "libre" ? pausaLibre : pausaSalir).abrir());
@@ -1266,9 +1272,9 @@ async function borrarHistorial() {
   } catch (e) { console.warn("borrar historial (nube):", e.code || e.message); return false; }
 }
 
-// ----- ⚙️ Ajustes (desde la pantalla de inicio; ESTANDARES-juegos.md, 13.8): madera clara/oscura, copia de seguridad y, mientras duren las pruebas, borrar el historial -----
+// ----- ⚙️ Ajustes (⚙️ de la esquina en la vista principal del mapa y desde las pausas; ESTANDARES-juegos.md, 13.8): madera clara/oscura, copia de seguridad y, mientras duren las pruebas, borrar el historial -----
 let ajustesAbierto = false;
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) { // alCerrar: se llama al cerrar (así la pausa que lo abrió vuelve a mostrarse)
   if (ajustesAbierto) return;
   ajustesAbierto = true;
   const foco = document.activeElement;
@@ -1284,6 +1290,7 @@ function abrirAjustes() {
   function cerrar() {
     fondo.remove(); removeEventListener("keydown", tecla, true); ajustesAbierto = false;
     try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+    if (alCerrar) alCerrar();
   }
   addEventListener("keydown", tecla, true);
   fondo.addEventListener("click", (e) => { if (e.target === fondo && !ocupado) cerrar(); });
@@ -1332,12 +1339,9 @@ function abrirAjustes() {
 }
 
 // ----- Botones de las pantallas -----
-// Pantalla de inicio (solo al abrir): Jugar = el nivel que toca · Modo libre · Mapa · Ajustes.
-// Primera vez (ningún nivel pasado): «Jugar» no abre el nivel 1 directo, abre el mapa de México (con ▶ Jugar en su centro). Después, sigue en el nivel que toca.
-$("btn-inicio-jugar").addEventListener("click", () => { if (prog.hecho === 0) abrirMapa(1); else jugarNivel(Math.min(TOTAL_NIVELES, prog.hecho + 1)); });
-$("btn-inicio-libre").addEventListener("click", () => mostrar("pantalla-libre"));
-$("btn-inicio-mapa").addEventListener("click", () => abrirMapa());
-$("btn-inicio-ajustes").addEventListener("click", abrirAjustes);
+// No hay pantalla de inicio: el mapa es lo primero que se ve (13.2). ▶ Jugar / ▶ Continuar, ♾️ Modo libre, 🌍 Mapa, 🗂️ Niveles e ℹ️ Info los pone el propio mapa.
+// ⚙️ (esquina de arriba a la izquierda, solo en la vista principal del mapa) abre los Ajustes.
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());
 $("btn-libre-jugar").addEventListener("click", jugarLibre);
 $("btn-libre-guardadas").addEventListener("click", () => abrirPartidas("cargar"));
 // ☰: dentro de una vista del mapa (Mapa, Niveles) vuelve «Atrás» a su vista principal; en una partida del Modo libre abre la pausa; en un nivel pregunta «¿Salir?»;
@@ -1352,7 +1356,7 @@ btnMenu.addEventListener("click", () => {
 // ----- Inicio -----
 redim();
 cargarNivel(clamp(prog.max, 1, TOTAL_NIVELES)); // deja un tablero listo detrás (no se ve hasta que se juega)
-mostrar("pantalla-inicio"); // única vez que se ve: al abrir el juego
+abrirMapa(); // lo primero que se ve: el mapa del país donde va el jugador (México si es nuevo, con ▶ Jugar en el centro)
 let ultimo = performance.now();
 function bucle(ahora) {
   const dt = Math.min(0.05, (ahora - ultimo) / 1000);

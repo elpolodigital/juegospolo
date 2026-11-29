@@ -210,10 +210,10 @@ Tableros de 11×11 a 50×50 y las dificultades 3, 4 y 5. Las funciones `tamanoMe
 Estacionamiento sigue el estándar «estilo Deslizante». Lo que cambió respecto a la versión anterior (que abría directo en el mapa, con «☰ Pausa», botones 🔄 y 🎮 alargados):
 
 ### Flujo
-`Abrir el juego → Pantalla de inicio (una sola vez) → [♾️ Modo libre | ▶ Jugar | 🗺️ Mapa | ⚙️ Ajustes]`. El **mapa de un país es el menú principal** (☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa, nunca al inicio). «Jugar» abre el nivel que toca; mientras no se haya pasado ninguno, abre el mapa en el nivel 1 (el botón del centro del país dice «▶ Jugar» y luego «▶ Continuar»).
+`Abrir el juego (o F5) → MAPA del país donde va el jugador (México si es nuevo) → [▶ Jugar/Continuar · ♾️ Modo libre · 🌍 Mapa · 🗂️ Niveles · ℹ️ Info · ⚙️ en la esquina]`. **Desde el 28 nov 2026 ya no hay pantalla de inicio** (ver sección 18). El **mapa de un país es lo primero que se ve y el menú principal** (☰, «Salir al mapa» y los botones de fin de nivel llevan al mapa). El botón del centro del país dice «▶ Jugar» mientras no se haya pasado ningún nivel y luego «▶ Continuar».
 
 ### Dentro de un nivel (13.6)
-- Barra arriba al centro: chip de monedas · 🗺️ · botón verde «Nivel N» (sin el tamaño). Tocar el verde, el 🗺️ o el ☰ abre «¿Salir?» (▶ Seguir jugando · 🚪 Salir al mapa). **Ya no hay botón 🔄**: se reinicia con «Repetir nivel» al ganar o «Reintentar nivel» al perder.
+- Barra arriba al centro: chip de monedas · 🗺️ · botón verde «Nivel N» (sin el tamaño). Tocar el verde, el 🗺️ o el ☰ abre «¿Salir?» (▶ Seguir jugando · ⚙️ Ajustes · 🚪 Salir al mapa). **Ya no hay botón 🔄**: se reinicia con «Repetir nivel» al ganar o «Reintentar nivel» al perder.
 - Tres cuadros azules: **Movimientos · Corazones ❤️ · Autos** (los que faltan por sacar). Los corazones laten con 3 o menos.
 - El tablero se encuadra en la zona libre entre la barra/cuadros y los boosts (`zonaTablero()`); en celular horizontal bajo, barra y cuadros pasan a una columna a la izquierda.
 - Con la ventana de pausa abierta **todo se congela** (autos, animaciones, toques).
@@ -222,7 +222,7 @@ Estacionamiento sigue el estándar «estilo Deslizante». Lo que cambió respect
 ### ♾️ Modo libre (13.7)
 - Dificultad: **😐 Medio** o **😡 Difícil** (solo hay 2; el estándar trae 5 emojis). Tablero: **5×5, 6×6, 7×7, 8×8, 9×9 o 10×10**. Cada «Jugar» genera un tablero nuevo con una semilla al azar (el mismo generador, siempre lleno y con solución).
 - **No da monedas ni puntos de portal**; los boosts sí gastan monedas. Récord = **tableros resueltos por combinación** (`"10-1"` = 10×10 medio).
-- **Pausa del Modo libre** (☰ «Pausa» o el botón verde): ▶ Seguir jugando · 💾 Guardar partida · 🚪 Salir a elegir tablero.
+- **Pausa del Modo libre** (☰ «Pausa» o el botón verde): ▶ Seguir jugando · 💾 Guardar partida · ⚙️ Ajustes · 🚪 Salir a elegir tablero.
 - **Partidas guardadas** (hasta 20, solo en el dispositivo): clave `estacionamiento_partidas_v1` = `{ v, t, partidas: [{ id, g, tam, dif, seed, q, v, mov }] }`. Como el tablero sale de su semilla, basta anotar cuáles autos ya salieron (`q`); al cargar se regenera y se quitan. Se validan al leer. Al terminar una partida guardada se borra de la lista.
 - Al ganar: «Otro tablero ▶» · «Repetir tablero» · «⚙️ Cambiar tablero».
 
@@ -235,6 +235,7 @@ Estacionamiento sigue el estándar «estilo Deslizante». Lo que cambió respect
 | `estacionamiento_partidas_v1` | (no se sube) | partidas guardadas | — |
 
 ### ⚙️ Ajustes (13.8)
+Se abren con el **⚙️ de la esquina** (arriba a la izquierda, bajo 🎮, solo en la vista principal del mapa, donde el ☰ está oculto) y desde las pausas («¿Salir?» y la del Modo libre; al cerrarlos vuelve la pausa: `abrirAjustes({ alCerrar })`). Contenido:
 🌙/☀️ **Madera clara/oscura** (el botón flotante está oculto con `data-madera-boton="oculto"`) · 💾 **Copia de seguridad** (`compartido/almacen.js`) · Cerrar. El botón «🗑️ Borrar todo el historial» existe pero `MOSTRAR_BORRAR_HISTORIAL = false` (el juego ya está publicado). **No** lleva «Instalar solo este juego» (13.9, opcional): no hay `manifest-estacionamiento.webmanifest` ni `sw-estacionamiento.js`.
 
 ### Copia de seguridad
@@ -262,3 +263,20 @@ Inicio y chips; Jugar con y sin progreso; progreso de la versión de 22 600 nive
 - Probado en un navegador (celular simulado) con TODOS los archivos de la otra sesión: 8 autos tocados casi a la vez salen sin bloqueo y siempre derechos; un nivel de México y uno de Modo libre se resuelven hasta la ventana de victoria sin perder corazones. No probado en celular real.
 
 **Nota:** dos autos que salen en direcciones perpendiculares podrían cruzarse por la misma casilla dentro del tablero y verse encimados un instante (ya pasaba antes). No se tocó.
+
+## 18. Sin pantalla de inicio: abre directo en el mapa (28 nov 2026)
+
+**Qué se pidió:** aplicar el cambio del estándar del 27 nov 2026 (`ESTANDARES-juegos.md` 13.1, 13.2, 13.3 y 13.11): al entrar por primera vez (y siempre) el juego se ve de una vez en el **mapa con la silueta de México** (el país del nivel 1), sin pantalla de inicio antes.
+
+**Qué cambió** (solo `index-estacionamiento.html` y `juego-estacionamiento.js`; niveles, progreso, monedas y claves de `localStorage` no cambian):
+- Se borró `#pantalla-inicio` (los cuatro botones `btn-inicio-*`) y sus listeners. Al final del arranque, `abrirMapa()` en lugar de `mostrar("pantalla-inicio")`: el mapa abre en el país de `prog.hecho + 1` (México si es nuevo, con «▶ Jugar» en el centro).
+- **⚙️ Ajustes** pasa a un botón cuadrado en la `<nav>` (`#btn-ajustes`, `b3d chico b-cielo`, después del ☰). `pintarBotonMenu()` lo muestra solo en la vista principal del mapa y oculta ahí el ☰ (nunca los dos a la vez).
+- `abrirAjustes({ alCerrar })`; las dos pausas («¿Salir?» y Modo libre) ganan la opción **⚙️ Ajustes** (`extras`) y la pausa vuelve al cerrarlos.
+- El chip de sesión usa `chip chip-sesion` de `inmersivo.css`; se quitó su regla `#sesion` del HTML.
+- Se subió `VERSION` de `sw.js` (233 → 234).
+
+**Verificado:** sintaxis del JS y que todos los `id` que usa el JS existen en el HTML. **NO probado en navegador ni celular.**
+
+**Para probar:** (1) borrar datos del sitio y abrir: debe verse México con «▶ Jugar», ⚙️ visible y ☰ oculto; (2) 🌍 Mapa / 🗂️ Niveles: ☰ «Atrás» visible y ⚙️ oculto; (3) jugar un nivel → ☰/verde/🗺️ → «¿Salir?» → ⚙️ Ajustes → Cerrar vuelve a «¿Salir?»; (4) con progreso (y con sesión) abre el país que toca; (5) ♾️ Modo libre desde el mapa y su pausa con ⚙️; (6) sin internet.
+
+**Pendiente (estándar 13.11):** 🎮 oculto en la app instalada sola (13.9, no aplica todavía); revisar `TEXTO_INFO` («Con 🔄 reinicias el nivel…» ya no es cierto: no hay botón 🔄).

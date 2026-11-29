@@ -13,7 +13,7 @@
 import qrcode from "./qr-generador.js";
 
 // ----- Ajustes -----
-const URL_PORTAL = "";                 // p. ej. "https://elpologr.github.io/NOMBRE-DEL-REPO/"  (con la barra final)
+const URL_PORTAL = "";                 // p. ej. "https://elpolodigital.github.io/juegospolo/"  (con la barra final)
 const COLOR = "#0b0d3d";               // azul oscuro del logo (se lee mejor que el negro puro sobre el logo)
 const FRACCION_LOGO = 0.22;            // ancho del logo / ancho del QR. Con corrección «H» el QR se lee aunque se tape hasta ~30 %
 const LOGO = new URL("../imagenes/logo-portal.webp", import.meta.url).href;

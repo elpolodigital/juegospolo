@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Ruta: estacionamiento/index-estacionamiento.html -->
-<!-- Inicio con mapa (ESTANDARES-juegos.md, sección 13): pantalla de inicio (Modo libre · Jugar · Mapa · Ajustes), mapa de un solo país como menú principal,
-     barra de nivel arriba al centro, tres cuadros de datos y Modo libre con partidas guardadas. Los estilos del estándar viven en compartido/inmersivo.css (bloque «INICIO CON MAPA»). -->
+<!-- Inicio con mapa (ESTANDARES-juegos.md, sección 13; sin pantalla de inicio desde el 27 nov 2026): el juego abre DIRECTO en el mapa del país donde va el jugador
+     (México si es nuevo), que es el menú principal; ⚙️ Ajustes va en la esquina, barra de nivel arriba al centro, tres cuadros de datos y Modo libre con partidas guardadas. Los estilos del estándar viven en compartido/inmersivo.css (bloque «INICIO CON MAPA»). -->
 <html lang="es" class="inmersivo">
 <head>
   <meta charset="utf-8" />
@@ -36,11 +36,7 @@
     #msg.ver { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { #msg { transition: none; } }
 
-    /* La sesión puede tener un nombre largo: se recorta con «…» para no tapar el chip de monedas */
-    #sesion { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 30px; }
-    #sesion:empty { display: none; }
-
-    /* Pantalla de inicio y Modo libre: usan .pant-menu de compartido/inmersivo.css */
+    /* Modo libre: usa .pant-menu de compartido/inmersivo.css */
     #pantalla-libre { gap: 10px; }
     #pantalla-libre h2 { margin: 0; font-size: 1.4rem; }
     .libre-jugar .b3d > span { position: relative; }
@@ -60,13 +56,14 @@
   </style>
 </head>
 <body class="inmersivo" data-pantalla-auto data-madera-boton="oculto"> <!-- oculto: sin el botón 🌙/☀️ flotante (el cambio de madera está en ⚙️ Ajustes) -->
-  <!-- Navegación estándar 13.3: 🎮 y ☰ cuadrados, solo icono. ☰ se oculta en la pantalla de inicio y en la vista principal del mapa -->
+  <!-- Navegación estándar 13.3: 🎮, ☰ y ⚙️ cuadrados, solo icono. ☰ se oculta en la vista principal del mapa y ahí se ve ⚙️ en su lugar (nunca los dos a la vez) -->
   <nav class="nav-juego cuadrada" aria-label="Navegación">
     <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
     <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+    <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes"><span class="b-ico">⚙️</span></button>
   </nav>
   <!-- Arriba a la derecha, en columna: sesión y, debajo, monedas (dentro de una partida las monedas pasan a la barra de nivel) -->
-  <div class="hud hud-der columna"><span class="chip" id="sesion"></span><span class="chip chip-monedas" id="monedas" title="Monedas: 20 por nivel medio y 35 por nivel difícil, solo la primera vez"></span></div>
+  <div class="hud hud-der columna"><span class="chip chip-sesion" id="sesion"></span><span class="chip chip-monedas" id="monedas" title="Monedas: 20 por nivel medio y 35 por nivel difícil, solo la primera vez"></span></div>
 
   <!-- Dentro de una partida: monedas · 🗺️ · botón verde con el nombre del nivel (al tocarlo pregunta «¿Salir?») -->
   <div class="barra-nivel" id="barra-nivel" hidden>
@@ -85,16 +82,6 @@
   </main>
   <div id="msg" role="status" aria-live="polite"></div>
   <div class="hud hud-abajo" id="boosts" hidden></div>
-
-  <!-- Pantalla de inicio (13.2): se ve UNA sola vez, al abrir el juego. Modo libre · Jugar (el doble de alto) · Mapa · Ajustes -->
-  <div class="pant-menu" id="pantalla-inicio" hidden>
-    <div class="ini-menu">
-      <button class="b3d txt b-morado ini-libre" id="btn-inicio-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
-      <button class="b3d txt b-verde ini-jugar" id="btn-inicio-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
-      <button class="b3d txt b-azul ini-mapa" id="btn-inicio-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
-      <button class="b3d txt b-cielo ini-ajustes" id="btn-inicio-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
-    </div>
-  </div>
 
   <!-- Modo libre (13.7): dificultad (😐 medio · 😡 difícil), tablero (5×5 a 10×10), récord y partidas guardadas. No da monedas ni puntos -->
   <div class="pant-menu" id="pantalla-libre" hidden>
@@ -139,7 +126,7 @@
   </div>
 
   <script type="module" src="juego-estacionamiento.js"></script>
-  <!-- El menú de pausa, el mapa, Ajustes y la lista de partidas los crea juego-estacionamiento.js -->
+  <!-- El menú de pausa, el mapa (primera pantalla), Ajustes y la lista de partidas los crea juego-estacionamiento.js -->
   <script type="module" src="../compartido/pantalla-completa.js"></script>
   <script type="module" src="../compartido/fondo-madera.js"></script>
 </body>
