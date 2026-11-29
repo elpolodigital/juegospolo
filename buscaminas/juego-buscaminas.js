@@ -8,6 +8,7 @@ import { encolarNivel } from "../compartido/cola-puntos.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";
+import { crearCelebracion } from "../compartido/celebracion-estrellas.js";
 import { configMapa, configLibre, TAMANOS, DENSIDADES, POR_ETAPA, monedasGanadas, limitesEstrellas, escalonPorTiempo } from "./niveles-buscaminas.js";
 
 // ===== AJUSTES =====
@@ -30,18 +31,24 @@ const DIF_NIVEL = { f: "Fácil", n: "Normal", d: "Difícil" };   // dificultad d
 const TAM_MAX = 56;        // tamaño máximo de casilla (px)
 const TAM_MIN = 14;        // tamaño mínimo de casilla (px)
 const PAUSA_LARGA = 400;   // ms para poner bandera con pulsación larga
-// Zoom (botón 🔍 y teclas + / −): en tableros grandes se puede acercar. Cada paso muestra en pantalla unas 10×10, 8×8 o 6×6 casillas
+// Zoom (pellizco con dos dedos y teclas + / −; ya no hay botón 🔍): en tableros grandes se puede acercar. Cada paso muestra en pantalla unas 10×10, 8×8 o 6×6 casillas
 // (el número es cuántas casillas caben a lo largo del lado corto de la zona de juego); el resto del tablero se ve arrastrando.
 // El 0 es el tablero entero. Un paso que no agrandaría las casillas (tableros chicos) simplemente no aparece.
 const ZOOMS = [0, 10, 8, 6];
 const TAM_ZOOM_MAX = 72;   // tamaño máximo de casilla con zoom (px)
 // Boost «Detectar mina» (💡): pone una bandera FIJA sobre una mina de verdad. Solo en los niveles del mapa (el Modo libre no tiene monedas).
 const PRECIO_BOOST = 300;       // monedas que cuesta cada uso (las monedas por nivel son de 15 a 45)
-const BOOST_POR_TABLERO = 1;    // usos permitidos por tablero (al reiniciar con la carita se vuelve a poder, pagándolo de nuevo)
+const BOOST_POR_TABLERO = 1;    // usos permitidos por tablero (al reiniciar con la carita se vuelve a poder; el que ya usaste no se devuelve)
+// Carita del botón de reinicio: círculo amarillo con ojos en espiral (como hipnotizada) y sonrisa. Al ganar o perder cambia a 😎 / 😵.
+const CARA_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#ffd23f" stroke="#b8860b" stroke-width="3"/>' +
+  '<g fill="none" stroke="#2b2118" stroke-width="1" stroke-linecap="round">' +
+  '<path transform="translate(32 40) scale(2.1)" d="M0 0a1 1 0 0 1 2 0a2 2 0 0 1-4 0a3 3 0 0 1 6 0a4 4 0 0 1-8 0a5 5 0 0 1 10 0"/>' +
+  '<path transform="translate(66 40) scale(2.1)" d="M0 0a1 1 0 0 1 2 0a2 2 0 0 1-4 0a3 3 0 0 1 6 0a4 4 0 0 1-8 0a5 5 0 0 1 10 0"/></g>' +
+  '<path d="M27 64Q50 88 73 64" fill="none" stroke="#2b2118" stroke-width="5" stroke-linecap="round"/></svg>';
 // ===================
 
 const $ = (id) => document.getElementById(id);
-const tab = $("tablero"), visor = $("visor"), btnZoom = $("zoom"), zoomInfo = $("zoom-info"), msg = $("msg"), zona = $("juego"), cara = $("cara-ico");
+const tab = $("tablero"), visor = $("visor"), msg = $("msg"), zona = $("juego"), cara = $("cara-ico");
 const controles = $("controles"), btnMenu = $("btn-menu");
 const btnSig = $("siguiente"), sigIco = $("sig-ico");
 const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -59,6 +66,8 @@ const escribirLS = (k, v) => { try { localStorage.setItem(ID + ":" + k, v); } ca
 //   "e123"       mejor escalón de estrellas del nivel 123 (1 a 6: 1 a 3 doradas, 4 a 6 moradas; solo adorno)
 //   "gastadas"   monedas gastadas en boosts. Las monedas GANADAS no se guardan: son la suma de lo que pagó cada nivel pasado (monedasGanadas(mapa-hecho)),
 //                así que saldo = ganadas − gastadas y los dos números solo crecen: al unir con la nube se queda el mayor de cada uno y nunca se pierde ni se duplica nada
+//   "compradas" / "usados"  boosts 💡 comprados y gastados en total. Los que tienes = compradas − usados. Igual que «gastadas», los dos solo crecen
+//                (al unir con la nube se queda el mayor de cada uno), así nunca se duplica ni se pierde un boost por sincronizar.
 //   "3-medio"    mejor tiempo (s) del Modo libre (tablero 3, dificultad Normal)
 const VERSION_DATOS = 2;
 const esClaveLibre = (k) => { const m = /^(\d+)-([a-z]+)$/.exec(k); return !!m && +m[1] >= 1 && +m[1] <= TAMANOS.length && !!DIFS[m[2]]; };
@@ -71,7 +80,7 @@ function limpiar(o) {
     if (!(x > 0) || !Number.isFinite(x)) continue;
     if (esClaveLibre(k)) r[k] = x;                                                   // récords del Modo libre: siempre se conservan
     else if (nuevo && k === "mapa-hecho") r[k] = Math.min(TOTAL, x);
-    else if (nuevo && k === "gastadas") r[k] = x;
+    else if (nuevo && (k === "gastadas" || k === "compradas" || k === "usados")) r[k] = x;
     else if (nuevo && /^n\d+$/.test(k) && Number(k.slice(1)) <= TOTAL) r[k] = x;
     else if (nuevo && /^e\d+$/.test(k) && Number(k.slice(1)) <= TOTAL) r[k] = Math.min(6, x);
   }
@@ -84,7 +93,7 @@ function unir(a, b) {
   for (const k in a) {
     if (k === "v") continue;
     const x = Number(a[k]), y = Number(r[k]);
-    r[k] = k === "mapa-hecho" || k === "gastadas" || /^e\d+$/.test(k) ? Math.max(x || 0, y || 0) : x > 0 && y > 0 ? Math.min(x, y) : x > 0 ? x : y;
+    r[k] = k === "mapa-hecho" || k === "gastadas" || k === "compradas" || k === "usados" || /^e\d+$/.test(k) ? Math.max(x || 0, y || 0) : x > 0 && y > 0 ? Math.min(x, y) : x > 0 ? x : y;
   }
   return Object.keys(r).length > 1 ? r : null;   // solo la marca «v»: no hay nada que unir
 }
@@ -115,10 +124,14 @@ function progresoMapa() { const hecho = hechoMax(); return { hecho, max: Math.mi
 const fmtNum = (x) => Number(x).toLocaleString("es-MX");
 const gastadas = () => Math.max(0, Math.floor(Number(datos().gastadas)) || 0);
 const saldo = () => Math.max(0, monedasGanadas(hechoMax()) - gastadas());
-function pintarMonedas() {
+const nCompradas = () => Math.max(0, Math.floor(Number(datos().compradas)) || 0);
+const nUsados = () => Math.max(0, Math.floor(Number(datos().usados)) || 0);
+const boostsTengo = () => Math.max(0, nCompradas() - nUsados());   // usos del boost 💡 que tienes guardados
+// valor = número a mostrar (lo usa la celebración mientras las monedas viajan al chip); sin valor (o null) = el saldo real
+function pintarMonedas(valor) {
   const ico = document.createElement("span");
   ico.className = "moneda";                       // moneda dibujada con CSS (compartido/inmersivo.css)
-  $("monedas").replaceChildren(ico, document.createTextNode(fmtNum(saldo())));
+  $("monedas").replaceChildren(ico, document.createTextNode(fmtNum(valor == null ? saldo() : valor)));
 }
 // El chip vive arriba a la derecha (bajo la sesión) y, dentro de una partida, pasa a la izquierda del botón 🗺️ (en la barra de arriba al centro)
 function ubicarMonedas() {
@@ -273,11 +286,11 @@ function mostrarInfo() {
   p.appendChild(t);
   for (const x of [
     "Toca una casilla para abrirla. Cada número dice cuántas minas hay en las 8 casillas de alrededor.",
-    "Mantén pulsado (o clic derecho) para poner una bandera 🚩 donde creas que hay una mina. También sirve el botón 🚩.",
+    "Mantén pulsado (o clic derecho) para poner una bandera 🚩 donde creas que hay una mina. También sirve el botón 🚩 (el 👆 vuelve a «abrir casillas»). En los tableros grandes puedes hacer zoom con dos dedos.",
     "Si tocas un número que ya tiene todas sus banderas, se abren las casillas que le faltan.",
     "Ganas al abrir todas las casillas sin mina. Los niveles se abren en orden: cada país tiene 20 y, al terminarlo, el agua llena su silueta y se abre el siguiente país.",
     "Los puntos y las monedas (de 15 a 45) se dan la primera vez que pasas cada nivel. Las estrellas son un adorno por tiempo: 3 doradas y 3 moradas, más rápido = más estrellas.",
-    "💡 «Detectar mina» (" + PRECIO_BOOST + " monedas, una vez por tablero) pone una bandera fija sobre una mina. Solo en los niveles del mapa; el Modo libre no da puntos ni monedas.",
+    "💡 «Detectar mina» (" + PRECIO_BOOST + " monedas cada uso, uno por tablero) pone una bandera fija sobre una mina. Puedes comprar usos en 🛒 Tienda (menú principal) o al usarlo sin tener. Solo en los niveles del mapa; el Modo libre no da puntos ni monedas.",
   ]) {
     const q = document.createElement("p");
     q.textContent = x;
@@ -314,10 +327,15 @@ mapa = montarMapa({
   jugarNivel: jugarMapa,
   infoNivel,
   resumenEstrellas,
-  botonesExtra: [{ icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: () => irA("libre") }],
+  botonesExtra: [{ icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: () => irA("libre") }, { icono: "🛒", texto: "Tienda", clase: "b-oro", fn: abrirTienda }],
   alInfo: mostrarInfo,
   alCambiarVista: (esPrincipal) => { mapaEnPrincipal = esPrincipal; pintarBotonMenu(); },   // el ☰ se rotula según la vista
 });
+
+// Celebración al pasar un nivel (ESTANDARES-juegos.md, 13.5): estrellas que vuelan, el país hace «pop» y las monedas viajan al chip.
+// Todo lo hace compartido/celebracion-estrellas.js; aquí solo se conecta. CELEBRAR = false la quita (queda el mensaje de victoria y el botón ➡️ como antes).
+const CELEBRAR = true;
+const cel = crearCelebracion({ mapa, chipMonedas: () => $("monedas"), pintarMonedas: (v) => pintarMonedas(v), totalMonedas: saldo });
 
 // ===== Tablero =====
 function vecinos(i) {
@@ -330,12 +348,10 @@ function vecinos(i) {
   return r;
 }
 
+// Ya no hay texto fijo debajo del tablero (antes: «México · nivel 2: toca una casilla…»): solo se actualiza el cuadro 🏆 Mejor.
 function mensajeInicial() {
   const m = datos()[N.clave];
-  const meta = modo === "mapa" ? `<span class="meta-estrellas">${htmlEstrellas(tierNivel(N.nivel))}<span>${metaTexto(N, tierNivel(N.nivel))}</span></span>` : "";
-  msg.innerHTML = (m
-    ? `${N.titulo} · mejor tiempo: <b>${m} s</b>`
-    : `${N.titulo}: toca una casilla para empezar. Mantén pulsado para poner bandera.`) + meta;
+  msg.innerHTML = "";
   $("mejor").textContent = m ? m + " s" : "–";
 }
 
@@ -343,6 +359,7 @@ function mensajeInicial() {
 function pintarNombre(texto) { $("nombre-nivel").textContent = texto; $("barra-juego").setAttribute("aria-label", texto); }
 
 function nueva() {
+  cel.quitar(); cel.quitarTexto();   // empezar o reiniciar un tablero corta la celebración (el texto «N estrellas» desaparece al instante)
   if (modo === "mapa") {
     const c = configMapa(nivelMapa), e = ETAPAS.etapaDe(nivelMapa);
     N = { ...c, clave: "n" + nivelMapa, nivel: nivelMapa, titulo: `${ETAPAS.nombreEtapa(nivelMapa)} · nivel ${e.k}` };
@@ -351,7 +368,6 @@ function nueva() {
     N = { ...configLibre(tam, dif), puntos: 0, clave: clave(tam, dif), nivel: tam, titulo: `Modo libre · ${TAMANOS[tam - 1].cols}×${TAMANOS[tam - 1].filas} · ${DIFS[dif].nombre}` };
     pintarNombre("♾️ Modo libre " + DIFS[dif].emoji);
   }
-  msg.classList.toggle("con-estrellas", modo === "mapa");   // en los niveles el mensaje lleva estrellas y monedas: se reserva más alto
   clearInterval(reloj);
   clearTimeout(avisoT); avisoT = 0; boostsUsados = 0;
   pausadoEn = 0;
@@ -369,7 +385,7 @@ function nueva() {
   transpuesto = null; // fuerza a colocar las casillas de nuevo
   recentrar = true;   // tablero nuevo: la vista (si hay zoom) empieza en el centro
   ajustarTam();
-  cara.textContent = "🙂";
+  cara.innerHTML = CARA_SVG;
   btnSig.hidden = true;
   $("tiempo").textContent = "0";
   actualizarMinas();
@@ -428,14 +444,9 @@ function ajustarTam() {
     recentrar = false;
   }
 
-  btnZoom.hidden = pasosUtiles.length < 2;
-  zoomInfo.hidden = !pasoActual;
-  if (pasoActual) zoomInfo.textContent = ZOOMS[pasoActual] + "×" + ZOOMS[pasoActual];
-  const txt = pasoActual ? `Zoom: se ven unas ${ZOOMS[pasoActual]}×${ZOOMS[pasoActual]} casillas (toca para cambiar)` : "Zoom (ahora: tablero completo)";
-  btnZoom.title = txt; btnZoom.setAttribute("aria-label", txt);
 }
 
-// dir: 1 = siguiente paso (el botón da la vuelta al llegar al final), +1/-1 con las teclas «+» y «−» (sin dar la vuelta)
+// dir: +1 = acercar un paso, −1 = alejar (pellizco con dos dedos y teclas «+» y «−»; «vuelta» ya no se usa, queda por compatibilidad)
 function cambiarZoom(dir, vuelta) {
   if (!N || zona.hidden || pasosUtiles.length < 2) return;
   const i = pasosUtiles.indexOf(pasoActual);
@@ -451,8 +462,8 @@ function cambiarZoom(dir, vuelta) {
   ajustarTam();
   visor.scrollLeft = cx * visor.scrollWidth - visor.clientWidth / 2;
   visor.scrollTop = cy * visor.scrollHeight - visor.clientHeight / 2;
+  aviso(pasoActual ? `🔍 Zoom: unas ${ZOOMS[pasoActual]}×${ZOOMS[pasoActual]} casillas` : "🔍 Tablero completo");
 }
-btnZoom.addEventListener("click", () => cambiarZoom(1, true));
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "+" || e.key === "=") cambiarZoom(1, false);
@@ -515,7 +526,7 @@ function tocar(i) {
     colocarMinas(i);
     estado = "jugando"; t0 = Date.now();
     arrancarReloj();
-    msg.textContent = `${N.titulo} · ${N.cols}×${N.filas} · ${N.minas} minas`;
+    msg.textContent = "";
   }
   if (c.mina) return perder(i);
   abrir(i);
@@ -580,16 +591,26 @@ function revisarVictoria() {
     if (N.nivel % POR_ETAPA === 0) extra = " 🎉 ¡País completado!";
   }
   // Estrellas por tiempo (solo en el mapa): se guarda el mejor escalón de todas las partidas
-  let estrellas = "";
+  let estrellas = "", tierGanado = 0, celebrar = false;
   if (modo === "mapa") {
     const prev = Number(d["e" + N.nivel]) || 0, mejor = Math.max(prev, escalonPorTiempo(N, seg));
     d["e" + N.nivel] = mejor;
+    tierGanado = mejor; celebrar = pts > 0 || mejor > prev;   // se celebra la primera vez que se pasa un nivel o cuando sube de escalón
     estrellas = `<span class="est-vic">${htmlEstrellas(mejor, true)}</span><br>` + (mejor > prev && prev ? "¡Nueva estrella! " : "") + metaTexto(N, mejor) +
       (pts ? `<br><span class="moneda"></span>+${N.monedas} monedas` : "");
   }
   guardarDatos(d);
   msg.innerHTML = `¡Ganaste en <b>${seg} s</b>!${pts ? " +1 punto." : ""}${rec}${extra}` + (estrellas ? "<br>" + estrellas : "");
   pintarMonedas(); pintarBoost();
+  if (CELEBRAR && celebrar) {   // va DESPUÉS de pintar: la celebración enseña el saldo de antes y lo sube moneda por moneda
+    const nivelGanado = N.nivel;
+    cel.celebrar({
+      estrellas: Math.min(tierGanado, 3), moradas: Math.max(0, tierGanado - 3),   // 6 escalones: 1 a 3 doradas; 4 a 6 = moradas que reemplazan a las doradas
+      monedas: pts ? N.monedas : 0,                                              // solo la primera vez que se pasa el nivel
+      lineas: rec ? ["🏆 ¡Nuevo récord!"] : [],
+      abrirMapa: () => irA("mapa", nivelGanado, true),                           // abre el país: se ve subir el agua
+    });
+  }
 
   // ➡️ siguiente nivel; al terminar un país el botón lleva al mapa para ver SUBIR el agua
   if (modo === "mapa") {
@@ -611,7 +632,7 @@ function revisarVictoria() {
 }
 
 // ===== Entrada: toque = abrir, pulsación larga o clic derecho = bandera =====
-let pulso = null, fueLarga = false;
+let pulso = null, fueLarga = false, pellizco = false;
 const cancelar = () => clearTimeout(pulso);
 tab.addEventListener("pointerdown", (e) => {
   fueLarga = false; // se reinicia SIEMPRE (si no, un clic derecho podía quedar bloqueado tras una pulsación larga con el mouse)
@@ -625,7 +646,7 @@ tab.addEventListener("pointercancel", cancelar);
 tab.addEventListener("pointerup", (e) => {
   cancelar();
   const b = e.target.closest(".c");
-  if (!b || fueLarga || e.button === 2) return;
+  if (!b || fueLarga || pellizco || e.button === 2) return;
   tocar(+b.dataset.i);
 });
 tab.addEventListener("contextmenu", (e) => {
@@ -634,6 +655,26 @@ tab.addEventListener("contextmenu", (e) => {
   // Clic derecho con mouse = bandera. La pulsación larga táctil ya la puso el temporizador (no se repite)
   if (b && !fueLarga && (e.pointerType === "mouse" || e.button === 2)) bandera(+b.dataset.i);
 });
+// ===== Zoom con dos dedos (pellizco) =====
+// Separar los dedos acerca un paso (ZOOMS) y juntarlos aleja uno. Mientras hay dos dedos no se abre ni se marca ninguna casilla.
+let dist0 = 0;
+const distancia = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+zona.addEventListener("touchstart", (e) => {
+  if (e.touches.length < 2) return;
+  pellizco = true; cancelar();      // el segundo dedo anula la pulsación larga que acaba de empezar
+  dist0 = distancia(e.touches);
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+zona.addEventListener("touchmove", (e) => {
+  if (!pellizco || e.touches.length < 2) return;
+  if (e.cancelable) e.preventDefault();
+  const d = distancia(e.touches), r = d / (dist0 || d);
+  if (r > 1.3) { cambiarZoom(1, false); dist0 = d; }
+  else if (r < 0.77) { cambiarZoom(-1, false); dist0 = d; }
+}, { passive: false });
+const finPellizco = (e) => { if (e.touches.length === 0) setTimeout(() => (pellizco = false), 80); };
+zona.addEventListener("touchend", finPellizco);
+zona.addEventListener("touchcancel", finPellizco);
 // Teclado: Enter/Espacio abre, "f" pone bandera
 tab.addEventListener("keydown", (e) => {
   const b = e.target.closest(".c");
@@ -645,20 +686,28 @@ tab.addEventListener("keydown", (e) => {
 // ===== Boost «Detectar mina» =====
 // Visible solo en un nivel del mapa mientras se juega. Cuesta PRECIO_BOOST monedas y pone una bandera fija (no se quita) sobre una mina.
 // Prefiere minas pegadas a una casilla ya abierta (le sirven al jugador para razonar). No cambia el tiempo, las estrellas ni los récords.
+// Pone en un botón de boost los USOS que tienes (esquina superior derecha) y el PRECIO (borde de abajo, al centro). Lo usan el botón del nivel y la tienda.
+function rotularBoost(b) {
+  const n = boostsTengo();
+  b.querySelector(".b-info").textContent = "×" + n;
+  b.querySelector(".b-precio").textContent = "🪙 " + PRECIO_BOOST;
+  b.classList.toggle("sin", n === 0);   // sin usos: la etiqueta de usos se ve café
+}
 function pintarBoost() {
   const b = $("boost");
   const visible = pantalla === "juego" && modo === "mapa" && (estado === "listo" || estado === "jugando");
   b.hidden = !visible;
   if (!visible) return;
-  $("boost-precio").textContent = PRECIO_BOOST;
-  const t = `Detectar mina: pone una bandera fija sobre una mina (${PRECIO_BOOST} monedas${boostsUsados >= BOOST_POR_TABLERO ? "; ya lo usaste en este tablero" : ""})`;
+  rotularBoost(b);
+  const t = `Detectar mina: pone una bandera fija sobre una mina. Tienes ${boostsTengo()} (${boostsTengo() ? "gratis, ya lo compraste" : "cuesta " + PRECIO_BOOST + " monedas"})` + (boostsUsados >= BOOST_POR_TABLERO ? "; ya lo usaste en este tablero" : "");
   b.title = t; b.setAttribute("aria-label", t);
 }
 function usarBoost() {
   if (modo !== "mapa" || (estado !== "listo" && estado !== "jugando")) return;
   if (estado === "listo") return aviso("Toca una casilla primero: las minas se colocan con tu primer toque.");
   if (boostsUsados >= BOOST_POR_TABLERO) return aviso("Ya usaste «Detectar mina» en este tablero.");
-  if (saldo() < PRECIO_BOOST) return aviso(`Te faltan ${fmtNum(PRECIO_BOOST - saldo())} monedas para «Detectar mina» (${PRECIO_BOOST}).`);
+  const conStock = boostsTengo() > 0;
+  if (!conStock && saldo() < PRECIO_BOOST) return aviso(`Te faltan ${fmtNum(PRECIO_BOOST - saldo())} monedas para «Detectar mina» (${PRECIO_BOOST}).`);
   const candidatas = [];
   celdas.forEach((c, i) => { if (c.mina && !c.bandera) candidatas.push(i); });
   if (!candidatas.length) return aviso("Todas las minas ya tienen bandera.");
@@ -667,20 +716,109 @@ function usarBoost() {
   const i = lista[Math.floor(Math.random() * lista.length)];
   celdas[i].bandera = true; celdas[i].auto = true; banderas++; boostsUsados++;
   const d = datos();
-  d.gastadas = gastadas() + PRECIO_BOOST;
+  if (!conStock) { d.gastadas = gastadas() + PRECIO_BOOST; d.compradas = nCompradas() + 1; }   // sin usos guardados: se compra uno y se gasta al momento
+  d.usados = nUsados() + 1;
   guardarDatos(d);
   pintar(i); actualizarMinas(); pintarMonedas(); pintarBoost();
   try { botones[i].scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}   // con zoom, que la bandera quede a la vista
-  aviso(`💡 Bandera puesta sobre una mina (−${PRECIO_BOOST} monedas).`);
+  aviso(conStock ? "💡 Bandera puesta sobre una mina." : `💡 Bandera puesta sobre una mina (−${PRECIO_BOOST} monedas).`);
 }
 $("boost").addEventListener("click", usarBoost);
 
-$("cara").addEventListener("click", nueva);
-$("modo").addEventListener("click", () => {
-  modoBandera = !modoBandera;
-  $("modo").setAttribute("aria-pressed", modoBandera);
-  $("modo").classList.toggle("on", modoBandera);
-});
+// ===== Carita: reinicia el nivel. Si hay una partida en curso pregunta antes (se pierde lo avanzado); si ya ganaste, perdiste o no has empezado, reinicia directo =====
+let confirmandoReinicio = false;
+function pedirReinicio() {
+  if (estado !== "jugando") return nueva();
+  if (confirmandoReinicio) return;
+  confirmandoReinicio = true;
+  cancelar(); congelar();   // el reloj se detiene y el tablero se oculta mientras decides
+  const el = (tag, clase, texto) => { const x = document.createElement(tag); if (clase) x.className = clase; if (texto != null) x.textContent = texto; return x; };
+  const fondo = el("div", "pausa-fondo");
+  fondo.setAttribute("role", "dialog"); fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", "Reiniciar nivel");
+  const panel = el("div", "pausa-panel");
+  const lista = el("div", "pausa-opciones");
+  const q = el("p", "", "Se pierde lo avanzado en este tablero y empieza uno nuevo.");
+  q.style.cssText = "margin:8px 0;font-size:.9rem;line-height:1.35";
+  const boton = (icono, texto, clase, fn) => {
+    const b = el("button", "b3d txt " + clase); b.type = "button";
+    b.append(el("span", "b-ico", icono), el("span", "", texto));
+    b.addEventListener("click", fn); lista.appendChild(b); return b;
+  };
+  const seguir = boton("▶", "Seguir jugando", "b-verde", () => cerrar(false));
+  boton("🔄", "Sí, reiniciar", "b-rojo", () => cerrar(true));
+  panel.append(el("h2", "", "🔄 ¿Seguro que quieres reiniciar el nivel?"), q, lista);
+  fondo.appendChild(panel);
+  document.body.appendChild(fondo);
+  const esc = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); cerrar(false); } };
+  function cerrar(reiniciar) {
+    removeEventListener("keydown", esc, true); fondo.remove(); confirmandoReinicio = false;
+    if (reiniciar) { descongelar(false); nueva(); } else descongelar(true);
+  }
+  addEventListener("keydown", esc, true);   // en captura: así Esc solo cierra esta ventana y no abre también la pausa
+  fondo.addEventListener("click", (e) => { if (e.target === fondo) cerrar(false); });
+  try { seguir.focus({ preventScroll: true }); } catch (e) {}
+}
+$("cara").addEventListener("click", pedirReinicio);
+
+// 👆 mano = tocar abre casillas · 🚩 bandera = tocar pone banderas (uno u otro siempre está elegido)
+function fijarModoBandera(v) {
+  modoBandera = v;
+  $("modo").setAttribute("aria-pressed", String(v)); $("modo").classList.toggle("on", v);
+  $("mano").setAttribute("aria-pressed", String(!v)); $("mano").classList.toggle("on", !v);
+}
+$("mano").addEventListener("click", () => fijarModoBandera(false));
+$("modo").addEventListener("click", () => fijarModoBandera(true));
+
+// ===== 🛒 Tienda (menú principal): comprar usos del boost 💡 con monedas =====
+let tiendaAbierta = false;
+function abrirTienda() {
+  if (tiendaAbierta) return;
+  tiendaAbierta = true;
+  const foco = document.activeElement;
+  const el = (tag, clase, texto) => { const x = document.createElement(tag); if (clase) x.className = clase; if (texto != null) x.textContent = texto; return x; };
+  const fondo = el("div", "pausa-fondo");
+  fondo.setAttribute("role", "dialog"); fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", "Tienda");
+  const panel = el("div", "pausa-panel");
+  const monedasP = el("p", "", ""); monedasP.style.cssText = "margin:8px 0;font-weight:800";
+  const fila = el("div"); fila.style.cssText = "display:flex;justify-content:center;margin:18px 0 26px";
+  const b = el("button", "b3d chico b-morado"); b.type = "button"; b.style.setProperty("--t", "68px");
+  b.append(el("span", "b-ico", "💡"), el("span", "b-info"), el("span", "b-precio"));
+  b.setAttribute("aria-label", "Comprar Detectar mina");
+  fila.appendChild(b);
+  const desc = el("p", "", "💡 Detectar mina: pone una bandera fija sobre una mina. Se usa dentro de un nivel (uno por tablero). Toca el botón para comprar un uso.");
+  desc.style.cssText = "margin:8px 0;font-size:.9rem;line-height:1.35";
+  const nota = el("p", "aj-nota"); nota.setAttribute("role", "status"); nota.hidden = true;
+  const lista = el("div", "pausa-opciones");
+  const repintar = () => {
+    rotularBoost(b);
+    monedasP.textContent = "🪙 Tus monedas: " + fmtNum(saldo());
+    b.title = `Comprar un uso por ${PRECIO_BOOST} monedas (tienes ${boostsTengo()})`;
+  };
+  b.addEventListener("click", () => {
+    if (saldo() < PRECIO_BOOST) { nota.textContent = `Te faltan ${fmtNum(PRECIO_BOOST - saldo())} monedas.`; nota.hidden = false; return; }
+    const d = datos();
+    d.gastadas = gastadas() + PRECIO_BOOST; d.compradas = nCompradas() + 1;
+    guardarDatos(d);
+    pintarMonedas(); repintar();
+    nota.textContent = `✅ Comprado: ahora tienes ×${boostsTengo()}.`; nota.hidden = false;
+  });
+  const cerrarB = el("button", "b3d txt b-cielo"); cerrarB.type = "button"; cerrarB.append(el("span", "b-ico", "👍"), el("span", "", "Cerrar"));
+  lista.appendChild(cerrarB);
+  const tecla = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+  function cerrar() {
+    fondo.remove(); removeEventListener("keydown", tecla, true); tiendaAbierta = false;
+    try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+  }
+  addEventListener("keydown", tecla, true);
+  fondo.addEventListener("click", (e) => { if (e.target === fondo) cerrar(); });
+  cerrarB.addEventListener("click", cerrar);
+  panel.append(el("h2", "", "🛒 Tienda"), monedasP, fila, desc, nota, lista);
+  fondo.appendChild(panel);
+  document.body.appendChild(fondo);
+  repintar();
+  try { cerrarB.focus({ preventScroll: true }); } catch (e) {}
+}
+
 btnSig.addEventListener("click", () => {
   if (modo === "mapa") {
     if (N.nivel % POR_ETAPA === 0) irA("mapa", N.nivel, true); // abre la vista principal del país: se ve subir el agua
