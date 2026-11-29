@@ -66,9 +66,9 @@
     <button class="b3d txt b-verde nombre" id="barra-juego" type="button" title="Pausa" hidden><span id="nombre-nivel"></span></button>
   </div>
   <div class="cuadros-datos" id="cuadros" hidden>
-    <div>Masa<b id="masa">0</b></div>
-    <div>Tiempo<b id="tiempo">0:00</b></div>
-    <div>Récord<b id="record">–</b></div>
+    <div><span id="rot1">Masa</span><b id="masa">0</b></div>
+    <div><span id="rot2">Tiempo</span><b id="tiempo">0:00</b></div>
+    <div><span id="rot3">Récord</span><b id="record">–</b></div>
   </div>
   <div class="hud hud-abajo">
     <button class="b3d grande b-morado dividir" id="dividir" type="button" aria-label="Dividir" title="Dividir (barra espaciadora)"><span class="b-ico">✂️</span></button>
@@ -79,7 +79,9 @@
     <!-- Modo libre (13.7): la partida de siempre, tú y los bots en el mapa enorme -->
     <section class="pant-menu" id="pantalla-libre" hidden>
       <h2>♾️ Modo libre</h2>
-      <p class="modo-grupo">Dificultad</p>
+      <p class="modo-grupo">Tipo de partida</p>
+      <div class="modo-fila" id="tipo-fila" role="group" aria-label="Tipo de partida"></div>
+      <p class="modo-grupo" id="dif-titulo">Dificultad</p>
       <div class="modo-fila dif-fila" id="dif-fila" role="group" aria-label="Dificultad"></div>
       <p class="dif-nombre" id="dif-nombre"></p>
       <p class="modo-grupo">Tu nombre</p>
@@ -93,7 +95,7 @@
 
     <!-- Fin de la partida del Modo libre -->
     <section class="sobre-tablero" id="fin" hidden>
-      <div class="sobre-texto"><h2>Te comieron</h2><p id="finTexto"></p></div>
+      <div class="sobre-texto"><h2 id="finTitulo">Te comieron</h2><p id="finTexto"></p></div>
       <button class="b3d txt grande b-verde" id="otra" type="button" style="--t:56px"><span class="b-ico">🔄</span>&nbsp;Jugar otra vez</button>
       <div class="sobre-fila"><button class="b3d txt b-cielo" id="fin-cambiar" type="button"><span class="b-ico">⚙️</span>&nbsp;Cambiar dificultad</button></div>
     </section>

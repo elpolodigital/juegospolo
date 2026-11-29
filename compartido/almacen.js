@@ -31,6 +31,8 @@ const CLAVES_EXTRA = [
   // Progreso principal de estos juegos: se guardan SIN «_vN», así que hay que anotarlos aquí (si no, la copia de seguridad solo llevaría sus partidas guardadas y el Modo libre)
   "deslizante_progreso",
   "estacionamiento-progreso", "estacionamiento-cartera",
+  // Agario guarda su progreso (niveles, estrellas y récords) en «agario_progreso», sin _vN
+  "agario_progreso",
 ];
 const EXCLUIR = ["almacen_estado_v1"];          // lo que guarda este mismo módulo (fechas de última copia y de la invitación)
 const APP = "poloaijuegos";

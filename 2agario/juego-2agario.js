@@ -73,7 +73,7 @@ import { NIVELES, POR_ETAPA, monedasDe } from "./niveles-2agario.js";
 const MOSTRAR_BORRAR_HISTORIAL = false;   // BOTÓN DE PRUEBAS en ⚙️ Ajustes («Borrar todo el historial y reiniciar»). Ponlo en true solo mientras pruebas; debe quedar en false al publicar (13.8)
 const CELEBRAR = true;                   // true = al pasar un nivel salen las estrellas y las monedas viajan al chip (13.5). false = solo se abre el mapa
 const PROBAR_NIVELES = false;            // BOTÓN DE PRUEBAS: mientras los niveles no existan, tocar un nivel del mapa lo da por pasado con 1 a 6 estrellas al azar, para ver la celebración. Debe quedar en false al publicar
-const PUNTOS_LIBRE = true;                // true = el Modo libre sigue dando puntos de perfil por masa máxima (Agario premia por partida: sección 12). false = sin puntos (estándar 7.2)
+const PUNTOS_LIBRE = false;               // false = el Modo libre NO da puntos de perfil (estándar 7.2 y 11: Agario ya está en la zona «Juegos»; el punto del portal lo da solo pasar un nivel por primera vez, sección 12). true = regla antigua (1 punto por cada 10 de masa máxima)
 let reiniciando = false;                  // true mientras se borra el historial: la sincronización con la nube no vuelve a traer lo borrado
 let enviadosPerfil = 0;
 const ETAPAS = crearEtapas({ porEtapa: POR_ETAPA, soloPaises: true });   // 195 países (México primero) × 20 niveles = 3 900 (estándar A-bis)
@@ -463,7 +463,7 @@ function actualizarExtras(dt) {
     extras = extras.filter((p) => { if (p.comido) return false; if (t > p.vence) { quitarComida(p); return false; } return true; });
   }
   // Portales
-  if (estado === "jugando" && t >= tPortal) {
+  if (estado === "jugando" && cfg.portales !== false && t >= tPortal) {
     tPortal = t + azar(CADA_PORTAL[0], CADA_PORTAL[1]);
     if (portales.length < MAX_PORTALES) crearPortal();
   }
@@ -476,7 +476,9 @@ const teclas = {};
 let raton = { x: 0, y: 0, activo: false };
 let joy = null;                  // dedo en pantalla táctil: { ox, oy, x, y }
 let ultimaDir = { x: 1, y: 0 };
+let piloto = null;               // solo para el verificador (verificar-2agario.mjs): una función que devuelve la dirección { x, y } en lugar del teclado o el dedo
 function leerEntrada() {
+  if (piloto) { const r = piloto() || { x: 0, y: 0 }; return { x: r.x || 0, y: r.y || 0 }; }
   let x = (teclas.der ? 1 : 0) - (teclas.izq ? 1 : 0), y = (teclas.abajo ? 1 : 0) - (teclas.arriba ? 1 : 0);
   if (!x && !y) {
     if (joy) { x = (joy.x - joy.ox) / 70; y = (joy.y - joy.oy) / 70; }
@@ -533,7 +535,7 @@ function crearMundo() {
   crearComida();
   bots = Array.from({ length: cfg.bots }, (_, i) => nuevoBot(i));
   bots.forEach(aparecerBot);
-  orbes = Array.from({ length: NUM_ORBES }, () => nuevoOrbe());
+  orbes = Array.from({ length: cfg.orbes != null ? cfg.orbes : NUM_ORBES }, () => nuevoOrbe());   // cfg.orbes / cfg.portales: opcionales, para las mecánicas de los niveles y la calibración
   portales = []; chispas = [];
 }
 
@@ -1250,3 +1252,15 @@ function cuadro(ahora) {
 try { $("nombre").value = localStorage.getItem("agario_nombre") || ""; } catch (e) {}
 mostrar("inicio");                                            // al abrir (o F5) se ve directo el mapa del país del jugador (13.1)
 requestAnimationFrame(cuadro);
+
+// ---------- Ganchos para el verificador (solo consola o con «#calibrar» en la dirección; en el juego normal no existen) ----------
+if (globalThis.__VERIFICAR_AGARIO || location.hash === "#calibrar") {
+  window.__agario = {
+    dificultades: DIFICULTADES, nuevoBot, pensar, TOTAL, ETAPAS,
+    piloto: (f) => { piloto = f || null; },
+    jugar: (c, m) => { modo = m || "libre"; cfg = c; libreDif = Math.max(0, DIFICULTADES.findIndex((d) => d.nombre === c.nombre)); crearMundo(); iniciar(); },
+    paso: (dt) => actualizar(dt),
+    estado: () => estado, tiempo: () => t, maxMasa: () => maxMasa, comidos: () => comidos,
+    celdas: () => jugCeldas, cuerpos: () => cuerpos, bots: () => bots, portales: () => portales, orbes: () => orbes,
+  };
+}
