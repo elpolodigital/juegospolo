@@ -27,6 +27,10 @@
 //     lineas: ["🏆 ¡Nuevo récord!"],          // OPCIONAL: líneas extra bajo «N estrellas»
 //     abrirMapa: () => { …abre el mapa del nivel… },   // (alias: abrir)
 //   });
+//   cel.celebrarMonedas({ monedas: N, monedasAntes: N, abrirMapa })   // (28 nov 2026) VERSIÓN SIN ESTRELLAS, para juegos que no las tienen (Estacionamiento):
+//        un velo rápido cambia a la escena del mapa (abrirMapa) y las N monedas salen del centro del país y viajan al chip, que sube de 1 en 1.
+//        NO oculta «Continuar» ni pone encima nada que reciba toques: se puede pulsar «Continuar» (siguiente nivel) en cualquier momento;
+//        el juego debe llamar a cel.quitar() al empezar un nivel (así el chip vuelve al saldo real). Con monedas = 0 solo abre el mapa.
 //   cel.quitarTexto();   // al empezar otro nivel: el texto «N estrellas» desaparece al instante
 //   cel.quitar();        // al empezar o salir de un nivel: corta todo (el chip vuelve a mostrar el total real)
 //   cel.activa();        // true mientras la celebración está en pantalla
@@ -34,6 +38,7 @@
 // RESPETAR_MOVIMIENTO_REDUCIDO = false la muestra siempre (en muchos equipos «reducir movimiento» viene activo sin que la persona lo sepa).
 
 const ESTILOS = `.cel-fondo { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; }
+.cel-fondo.cel-libre { cursor: default; pointer-events: none; }
 .cel-velo { position: absolute; inset: 0; background: rgba(10,10,12,.88); opacity: 0; transition: opacity .4s ease; }
 .cel-velo.on { opacity: 1; }
 .cel-fila { position: relative; display: flex; gap: 30px; --e: 52px; }
@@ -79,6 +84,7 @@ export const TIEMPOS = {
   caeSep: 150,        // ms entre una estrella y la siguiente al caer al país
   caeDur: 200,        // lo que dura la caída (y el encogerse) de cada estrella
   final: 100,         // tras el pop de la última, antes de quitar todo
+  monedasEspera: 350, // (solo celebrarMonedas) mapa ya visible: deja ver el país y que empiece a subir el agua antes de lanzar las monedas
   continuar: 90,      // tras entrar la última estrella, cuando aparece «Continuar» con su rebote
 };
 export const RITMO = 1;
@@ -270,5 +276,62 @@ export function crearCelebracion({ mapa, chipMonedas, chip: chipAlias, totalMone
     }));
     tras(T0 + (cuantas - 1) * T.caeSep + T.caeDur + T.final + (monedas > 0 ? 4000 : 0), quitar);   // con monedas, este es solo el seguro
   }
-  return { celebrar, quitar, quitarTexto, activa: () => !!celEl };
+
+  // ----- Versión SIN estrellas: velo → mapa → las monedas viajan al chip. «Continuar» queda siempre pulsable. -----
+  function celebrarMonedas({ monedas = 0, monedasAntes, abrirMapa, abrir: abrirAlias }) {
+    inyectarEstilos();
+    quitar(); quitarTexto();
+    const id = celId;
+    const tras = (ms, fn) => celTimers.push(setTimeout(() => { if (id === celId) fn(); }, ms));
+    let abierto = false;
+    const abrir = () => { if (!abierto) { abierto = true; (abrirMapa || abrirAlias || (() => {}))(); } };
+    monedas = Math.floor(Number(monedas)) || 0;
+    if (monedas <= 0 || (RESPETAR_MOVIMIENTO_REDUCIDO && matchMedia("(prefers-reduced-motion: reduce)").matches)) { abrir(); return; }
+
+    monedasVis = monedasAntes !== undefined ? monedasAntes : Math.max(0, (totalMonedas ? totalMonedas() : monedas) - monedas);
+    pintar(monedasVis);   // el chip enseña el total de antes y sube con cada moneda que llega
+
+    const ov = document.createElement("div");
+    ov.className = "cel-fondo cel-libre";
+    const velo = document.createElement("div");
+    velo.className = "cel-velo";
+    velo.style.transition = "opacity " + T.velo + "ms ease";
+    ov.appendChild(velo);
+    document.body.appendChild(ov);
+    celEl = ov;
+
+    const tVelo = 30, tMapa = tVelo + T.velo;
+    tras(tVelo, () => velo.classList.add("on"));
+    tras(tMapa, () => { abrir(); velo.classList.remove("on"); });
+
+    const lanzar = () => {
+      const ch = getChip(), c = mapa.centroPais && mapa.centroPais();
+      if (!ch) { quitar(); return; }
+      const rd = ch.getBoundingClientRect(), dx = rd.left + rd.width / 2, dy = rd.top + rd.height / 2;
+      const cx = c ? c.x : innerWidth / 2, cy = c ? c.y : innerHeight / 2;   // sin país en pantalla: salen del centro
+      const n = monedas, base = monedasVis, sep = Math.min(45, 1100 / n), dur = 650, mitad = 12;
+      let llegadas = 0;
+      for (let k = 0; k < n; k++) {
+        const m = document.createElement("i");
+        m.className = "moneda cel-moneda";
+        ov.appendChild(m);
+        const ang = Math.random() * Math.PI * 2, rad = 10 + Math.random() * 34;
+        m.animate([
+          { transform: "translate(" + (cx - mitad) + "px," + (cy - mitad) + "px) scale(.4)", opacity: 0, offset: 0 },
+          { transform: "translate(" + (cx - mitad + Math.cos(ang) * rad) + "px," + (cy - mitad + Math.sin(ang) * rad) + "px) scale(1)", opacity: 1, offset: 0.18 },
+          { transform: "translate(" + (dx - mitad) + "px," + (dy - mitad) + "px) scale(.7)", opacity: 1, offset: 1 },
+        ], { duration: dur, delay: k * sep, easing: "cubic-bezier(.45,0,.2,1)", fill: "both" }).onfinish = () => {
+          m.remove();
+          if (id !== celId) return;
+          llegadas++;
+          monedasVis = base + llegadas; pintar(monedasVis);
+          ch.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)" }, { transform: "scale(1)" }], { duration: 160 });
+          if (llegadas === n) { chisporroteo(ov, dx, dy, 10, ORO); tras(T.final + 150, quitar); }   // quitar() deja el chip con el total real
+        };
+      }
+    };
+    tras(tMapa + T.velo + T.monedasEspera, lanzar);
+    tras(tMapa + T.velo + T.monedasEspera + 4000, quitar);   // seguro por si algo no termina
+  }
+  return { celebrar, celebrarMonedas, quitar, quitarTexto, activa: () => !!celEl };
 }
