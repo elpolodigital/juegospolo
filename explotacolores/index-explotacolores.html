@@ -30,6 +30,17 @@
     .fin .fila { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     .aviso-niv { position: fixed; z-index: 2147481000; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 14px; text-align: center; font: 700 .9rem system-ui, sans-serif; color: #f1f2f4; background: #1e2025; border: 1px solid #7c5cff; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
     #sesion.tocable { cursor: pointer; }
+    /* Barra de racha encima del tablero: sube al romper grupos y baja sola. JS le pone ancho (porcentaje) y color */
+    .racha { position: fixed; z-index: 3; height: 22px; border-radius: 12px; overflow: hidden; pointer-events: none;
+      background: rgba(25,14,6,.6); border: 2px solid rgba(0,0,0,.45); box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 2px 0 rgba(255,255,255,.25); }
+    .racha-rell { height: 100%; width: 0; border-radius: 10px; box-shadow: inset 0 2px 0 rgba(255,255,255,.5); }
+    .racha-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 .75rem system-ui, sans-serif; letter-spacing: .06em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+    .racha.peligro { animation: latido .35s ease-in-out infinite alternate; }
+    @keyframes latido { from { box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 0 0 rgba(255,60,60,0); } to { box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 0 14px 3px rgba(255,60,60,.9); } }
+    @media (prefers-reduced-motion: reduce) { .racha.peligro { animation: none; } }
+    #giro { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 140px); }
+    #fuego { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }   /* encima del tablero (después en el HTML), debajo de la barra, los cuadros y los botones */
+    .racha.fuego { border-color: #ff7a00; box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 0 16px 4px rgba(255,120,0,.9); }
   </style>
 </head>
 <body class="inmersivo">
@@ -39,7 +50,7 @@
     <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
   </nav>
   <!-- Arriba a la derecha, en columna: sesión (y, cuando el juego tenga monedas, el chip dorado debajo) -->
-  <div class="hud hud-der columna"><span class="chip" id="sesion"></span></div>
+  <div class="hud hud-der columna" id="hud-sesion"><span class="chip" id="sesion"></span></div>
 
   <!-- Dentro de una partida: botón verde con el nombre (13.6) y, solo en niveles, 🗺️ -->
   <div class="barra-nivel" id="barra-nivel" hidden>
@@ -47,8 +58,8 @@
     <button class="b3d txt b-verde nombre" id="barra-juego" type="button" title="Pausa"><span id="nombre-nivel"></span></button>
   </div>
   <div class="cuadros-datos" id="cuadros" hidden>
-    <div>Puntos<b id="c-puntos">0</b></div>
-    <div>Tiempo<b id="c-tiempo">60 s</b></div>
+    <div><span id="lab-puntos">Puntos</span><b id="c-puntos">0</b></div>
+    <div>Tiempo<b id="c-tiempo">15 s</b></div>
     <div>Récord<b id="c-record">–</b></div>
   </div>
 
@@ -75,9 +86,12 @@
     </div>
   </div>
 
-  <canvas id="tablero" hidden role="img" aria-label="Tablero de bloques de colores de 10 por 15"></canvas>
+  <div class="racha" id="racha" hidden role="progressbar" aria-label="Tiempo"><div class="racha-rell" id="racha-rell"></div><span class="racha-txt" id="racha-txt">⏱️ TIEMPO</span></div>
+  <canvas id="tablero" hidden role="img" aria-label="Tablero de bloques de colores de 15 por 8"></canvas>
+  <canvas id="fuego" aria-hidden="true"></canvas>   <!-- zona de fuego: llamas en los bordes de TODA la pantalla (no recibe toques) -->
+  <button class="b3d txt b-cielo" id="giro" type="button" hidden><span class="b-ico">📱</span> Poner en horizontal</button>   <!-- solo en celular vertical -->
   <div class="fin" id="fin" hidden role="dialog" aria-label="Fin de la ronda">
-    <div class="caja"><div>⏱️ ¡Se acabó el tiempo!</div><b id="fin-puntos"></b><div id="fin-record"></div></div>
+    <div class="caja"><div>⏱️ ¡Se acabó el tiempo!</div><b id="fin-puntos"></b><div id="fin-tiempo"></div><div id="fin-record"></div></div>
     <button class="b3d txt grande b-verde" id="b-otra" type="button"><span class="b-ico">🔄</span> Jugar otra vez</button>
     <div class="fila"><button class="b3d txt b-cielo" id="b-cambiar" type="button"><span class="b-ico">⚙️</span> Cambiar dificultad</button></div>
   </div>

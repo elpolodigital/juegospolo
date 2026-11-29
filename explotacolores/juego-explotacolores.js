@@ -1,6 +1,8 @@
 // Ruta: explotacolores/juego-explotacolores.js
 // «Explota colores» (id de puntos: explotacolores). Toca un grupo de 3 o más bloques del mismo color y se quita al instante;
-// los de arriba caen y llegan bloques nuevos, también muy rápido. Ronda de 60 s (empieza con tu primer toque).
+// los de arriba caen y llegan bloques nuevos, también muy rápido. Una PAREJA no se puede tocar. Tablero estándar de 15 × 8.
+// TIEMPO: empiezas con 15 s (el reloj corre desde tu primer toque) y cada grupo que rompes suma un poco. Si juntas muchos puntos muy rápido
+// (2 000 en 5 s) se enciende la 🔥 ZONA DE FUEGO: llamas alrededor de la pantalla y puntos ×2.
 //
 // INICIO CON MAPA (estándar «estilo Deslizante», ESTANDARES-juegos.md, sección 13): al abrir se ve UNA vez la pantalla de inicio
 // (♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes); de ahí en adelante el menú principal es el MAPA de países (195 × 20 = 3 900 niveles).
@@ -11,21 +13,32 @@ import { montarMapa } from "../compartido/mapa-niveles.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { leerCola, guardarCola } from "../compartido/cola-puntos.js";
 
-const ID = "explotacolores", CLAVE = "explotacolores_progreso_v1", CLAVE_LIBRE = "explotacolores_libre_v1", SEGUNDOS = 60;
-const MOSTRAR_BORRAR_HISTORIAL = true;          // BOTÓN TEMPORAL DE PRUEBAS en ⚙️ Ajustes. Debe quedar en false antes de pasar el juego a la zona «Juegos»
-const NIVELES_CREADOS = 0;                       // cuántos niveles existen (el nivel N existe si N <= NIVELES_CREADOS). Súbelo cuando se generen los niveles
+const ID = "explotacolores", CLAVE = "explotacolores_progreso_v1", CLAVE_LIBRE = "explotacolores_libre_v1";
+// ----- Tiempo (igual en todos los niveles y en el Modo libre) -----
+const TIEMPO_INICIAL = 15;      // segundos con los que empiezas; el reloj no corre hasta tu primer toque
+const TIEMPO_MAX = 30;          // lo máximo que se puede acumular (la barra se ve llena con esto)
+const SEG_BASE = 0.2;           // al romper un grupo ganas  SEG_BASE + SEG_POR_BLOQUE × (bloques del grupo)  segundos…
+const SEG_POR_BLOQUE = 0.05;    // …(de 3 → +0,35 s · de 10 → +0,7 s · de 20 → +1,2 s): el tiempo sube «poquito a poquito»
+// ----- 🔥 Zona de fuego: muchos puntos muy rápido = llamas alrededor de la pantalla y puntos ×2 -----
+const FUEGO_PUNTOS = 2000;      // se enciende al juntar esta cantidad de puntos (sin contar el ×2)…
+const FUEGO_VENTANA = 5;        // …en esta cantidad de segundos de juego
+const FUEGO_SALIR = 1000;       // y se apaga cuando, en esos mismos segundos, ya llevas menos de esto
+const FUEGO_X = 2;              // multiplicador de puntos mientras está encendido
 const GRAVEDAD = 170, V_MAX = 45;               // filas/s² y filas/s: una columna entera cae en ~0,4 s
-const COLORES = ["#ef4b4b", "#3b82f6", "#3fcf4a", "#ffd23f", "#a855f7", "#ff8a2a", "#22d3ee"];
+const COLORES = ["#ff2b3f", "#1f8bff", "#12e04a", "#ffe11a", "#b83dff", "#ff8a00", "#00e0ff"];   // rojo, azul, verde, amarillo, morado, naranja, cian: saturados al máximo
 const FORMAS = ["●", "▲", "■", "◆", "★", "♥", "✚"]; // además del color, cada color tiene su figura (ayuda si no distingues colores)
 
 const ETAPAS = crearEtapas({ porEtapa: 20, soloPaises: true });   // 195 países (México primero) × 20 niveles = 3 900 (estándar A-bis)
 const TOTAL = ETAPAS.total;
 const $ = (id) => document.getElementById(id);
 const lienzo = $("tablero"), ctx = lienzo.getContext("2d");
+const fcv = $("fuego"), fctx = fcv.getContext("2d");   // llamas de toda la pantalla (a media resolución: son borrosas y así pesan menos)
 
 // Estado. pantalla: "pantalla-inicio" | "pantalla-libre" | "juego" | "mapa".  fase (solo en «juego»): "juego" | "fin".  modo: "libre" | "nivel".
 let pantalla = "pantalla-inicio", fase = "juego", modo = "libre";
-let dif = DIFICULTADES[2], t = null, jug = null, puntos = 0, restante = SEGUNDOS, empezo = false, pausado = false;
+let dif = DIFICULTADES[2], t = null, jug = null, puntos = 0, tiempo = TIEMPO_INICIAL, vivo = 0, empezo = false, pausado = false;
+let fuego = false, intensidad = 0, eventos = [], chispas = [];   // zona de fuego: ¿encendida?, qué tan visible está (0 a 1), puntos recientes {t, p} y partículas
+let spr = [];                                    // un dibujo ya pintado de cada color (se rehace al cambiar el tamaño)
 let pops = [], geo = { cel: 20, w: 0, h: 0 };
 let reiniciando = false;                          // true mientras se borra el historial: la sincronización no vuelve a traer lo borrado
 
@@ -148,7 +161,9 @@ function mostrar(nombre) {                        // nombre: "pantalla-inicio" |
   pantalla = nombre;
   for (const p of ["pantalla-inicio", "pantalla-libre"]) $(p).hidden = p !== nombre;
   const juego = nombre === "juego";
-  lienzo.hidden = !juego; $("barra-nivel").hidden = !juego; $("cuadros").hidden = !juego; $("fin").hidden = true;
+  lienzo.hidden = !juego; $("barra-nivel").hidden = !juego; $("cuadros").hidden = !juego; $("racha").hidden = !juego; $("fin").hidden = true;
+  $("hud-sesion").hidden = false;
+  if (!juego) { $("giro").hidden = true; apagarFuego(); soltarOrientacion(); }
   if (nombre !== "mapa") mapa.cerrar();
   pintarBotonMenu();
   if (nombre === "pantalla-libre") pintarLibre();
@@ -184,7 +199,7 @@ function pintarLibre() {
   });
   const d = DIFICULTADES[libreDif];
   $("dif-nombre").textContent = d.emoji + " " + d.nombre + " · " + d.nota;
-  $("libre-nota").textContent = "Rondas de " + SEGUNDOS + " s que empiezan con tu primer toque. Aquí no hay monedas ni puntos al perfil: solo se guarda tu récord.";
+  $("libre-nota").textContent = "Empiezas con " + TIEMPO_INICIAL + " s y cada grupo que rompes suma un poco. Las parejas no se pueden tocar. Si juntas " + FUEGO_PUNTOS.toLocaleString("es") + " puntos en " + FUEGO_VENTANA + " s entras a la 🔥 zona de fuego: puntos ×" + FUEGO_X + ". Aquí no hay monedas ni puntos al perfil: solo se guarda tu récord.";
   const r = mejorDe(d.colores);
   $("libre-record").textContent = r ? "🏆 Récord " + d.emoji + ": " + r.toLocaleString("es") : "🏆 Aún sin récord en esta dificultad";
 }
@@ -196,7 +211,8 @@ function iniciar(d) {                              // arranca una ronda de Modo 
   dif = d; libreDif = DIFICULTADES.indexOf(d); guardarLibre();
   modo = "libre"; fase = "juego";
   t = crearTablero(d.colores); jug = tamanosJugables(t);
-  puntos = 0; restante = SEGUNDOS; empezo = false; pausado = false; pops = [];
+  puntos = 0; tiempo = TIEMPO_INICIAL; vivo = 0; empezo = false; pausado = false; pops = [];
+  apagarFuego();
   $("nombre-nivel").textContent = "♾️ Modo libre " + d.emoji;
   $("barra-juego").title = "Pausa";
   $("btn-mapa-juego").hidden = true;               // el 🗺️ solo en los niveles
@@ -232,34 +248,158 @@ const pausaSalir = crearMenuPausa({                // «¿Salir?» de un nivel (
 $("barra-juego").addEventListener("click", () => (modo === "libre" ? pausaLibre : pausaSalir).abrir());
 $("btn-mapa-juego").addEventListener("click", () => pausaSalir.abrir());
 
-// ----- Tamaño y posición: el tablero es 10×15, va centrado y no pisa la barra, los cuadros ni los botones fijos -----
+// ----- Tamaño y posición: el tablero estándar es 15×8 (casi 2:1, como una pantalla de PC) y se agranda lo más posible -----
+// Encima va la barra de tiempo. Nunca pisa la barra superior, los cuadros ni los botones fijos de las esquinas de abajo (🌙 y ⛶).
+const ALTO_RACHA = 26;
 function acomodar() {
   const W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
   const bajo = matchMedia("(orientation: landscape) and (max-height: 560px)").matches;   // celular horizontal: barra y cuadros pasan a una columna a la izquierda (inmersivo.css)
-  const izq = bajo ? 250 : 8;                       // espacio que se reserva a cada lado para que el tablero siga centrado
+  $("hud-sesion").hidden = bajo;                    // en una pantalla tan baja el chip de sesión estorba arriba a la derecha: se oculta durante la partida
+  const izq = bajo ? 250 : 4;
   const arriba = bajo ? 8 : Math.ceil($("cuadros").getBoundingClientRect().bottom) + 8;
-  const abajo = bajo ? 8 : 64;                      // 🌙 y ⛶ de abajo
-  const cel = Math.max(14, Math.floor(Math.min((W - 2 * izq) / COLUMNAS, (H - arriba - abajo) / FILAS)));
-  const w = cel * COLUMNAS, h = cel * FILAS;
-  const x = Math.round((W - w) / 2), y = Math.round(arriba + Math.max(0, (H - arriba - abajo - h) / 2));
+  const esquinas = [{ x: 0, y: H - 64, w: 64, h: 64 }, { x: W - 64, y: H - 64, w: 64, h: 64 }];
+  const choca = (g) => esquinas.some((e) => !(g.x + g.w <= e.x || e.x + e.w <= g.x || g.y + g.h <= e.y || e.y + e.h <= g.y));
+  const poner = (der, abajo) => {                   // el tablero más grande que cabe dejando «der» px a la derecha y «abajo» px abajo
+    const cel = Math.max(10, Math.floor(Math.min((W - izq - der) / COLUMNAS, (H - arriba - abajo - ALTO_RACHA) / FILAS)));
+    const w = cel * COLUMNAS, h = cel * FILAS;
+    const centrado = Math.round((W - w) / 2);
+    const x = centrado >= izq ? centrado : Math.round(izq + (W - izq - der - w) / 2);
+    const y0 = Math.round(arriba + (W < H ? 12 : Math.max(0, (H - arriba - abajo - h - ALTO_RACHA) / 2)));   // celular vertical: pegado a los cuadros; si no, centrado
+    return { cel, w, h, x, y0, y: y0 + ALTO_RACHA };
+  };
+  // se prueba lo más grande primero; solo si choca con un botón de las esquinas se deja espacio
+  const g = [poner(4, 8), poner(64, 8), poner(4, 64)].map((c) => ({ ...c, choca: choca(c) })).sort((a, b) => a.choca - b.choca || b.cel - a.cel)[0];
+  const { cel, w, h, x, y0, y } = g;
   Object.assign(lienzo.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
   lienzo.width = Math.round(w * dpr); lienzo.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   geo = { cel, w, h };
+  hacerSprites(cel, dpr);
+  Object.assign($("racha").style, { left: x + "px", top: y0 + 2 + "px", width: w + "px" });
   Object.assign($("fin").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  fcv.width = Math.ceil(W / 2); fcv.height = Math.ceil(H / 2);
+  // En un celular vertical el tablero queda limitado por el ancho: se ofrece ponerlo en horizontal (también basta con girar el celular)
+  const girar = $("giro");
+  girar.hidden = !(matchMedia("(pointer: coarse)").matches && W < H);
+  girar.style.top = Math.min(y + h + 14, H - 130) + "px";
 }
 addEventListener("resize", () => { if (pantalla === "juego") acomodar(); });
 
+// Poner el celular en horizontal (Android con Chrome: necesita pantalla completa; iPhone/iPad no lo permiten: ahí solo se avisa que giren el celular)
+async function ponerHorizontal() {
+  try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+  try { await screen.orientation.lock("landscape"); }
+  catch (e) { aviso("Gira tu celular de lado para jugar en horizontal 📱"); }
+}
+function soltarOrientacion() { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} }
+$("giro").addEventListener("click", ponerHorizontal);
+
+// Un dibujo por color (degradado, borde, brillo y figura), pintado una vez por tamaño: dibujar 300 bloques por cuadro sale casi gratis
+function tono(hex, t) {                             // t > 0 aclara hacia el blanco, t < 0 oscurece hacia el negro
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t)));
+  return "rgb(" + c.join(",") + ")";
+}
+function hacerSprites(cel, dpr) {
+  const px = Math.max(1, Math.round(cel * dpr));
+  spr = COLORES.map((col, i) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = px;
+    const g = cv.getContext("2d");
+    g.scale(px / cel, px / cel);                    // se dibuja en unidades de celda
+    const m = cel * 0.05, s = cel - 2 * m, r = cel * 0.24;
+    const gr = g.createLinearGradient(0, m, 0, m + s);
+    gr.addColorStop(0, tono(col, 0.4)); gr.addColorStop(0.5, col); gr.addColorStop(1, tono(col, -0.2));
+    g.fillStyle = gr;
+    g.beginPath(); g.roundRect(m, m, s, s, r); g.fill();
+    g.lineWidth = Math.max(1, cel * 0.045); g.strokeStyle = tono(col, -0.45); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.42)";          // brillo de arriba
+    g.beginPath(); g.roundRect(m + s * 0.1, m + s * 0.08, s * 0.8, s * 0.3, r * 0.7); g.fill();
+    g.fillStyle = "rgba(255,255,255,.72)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "bold " + Math.floor(cel * 0.44) + "px system-ui, sans-serif";
+    g.fillText(FORMAS[i], cel / 2, cel / 2 + cel * 0.05);
+    return cv;
+  });
+}
+
+const poner = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };   // no toca el DOM si no cambió (se llama en cada cuadro)
 function chips() {
-  $("c-puntos").textContent = puntos.toLocaleString("es");
-  $("c-tiempo").textContent = Math.max(0, Math.ceil(restante)) + " s";
+  poner($("c-puntos"), puntos.toLocaleString("es"));
+  poner($("c-tiempo"), Math.max(0, Math.ceil(tiempo)) + " s");
   const r = mejorDe(dif.colores);
-  $("c-record").textContent = r ? r.toLocaleString("es") : "–";
+  poner($("c-record"), r ? r.toLocaleString("es") : "–");
+}
+function pintarTiempo() {                           // ancho y color de la barra: rojo casi vacía, amarillo a la mitad, verde llena; naranja ardiente en la zona de fuego
+  const p = Math.max(0, Math.min(1, tiempo / TIEMPO_MAX)), rell = $("racha-rell"), hue = Math.round(p * 120);
+  rell.style.width = p * 100 + "%";
+  rell.style.background = fuego ? "linear-gradient(180deg,#ffe36b,#ff5a00)" : "linear-gradient(180deg,hsl(" + hue + ",100%,68%),hsl(" + hue + ",100%,46%))";
+  $("racha").classList.toggle("peligro", tiempo < 5 && empezo && !fuego);
+  $("racha").classList.toggle("fuego", fuego);
+  poner($("racha-txt"), (fuego ? "🔥 ZONA DE FUEGO ×" + FUEGO_X + " · " : "⏱️ ") + Math.max(0, Math.ceil(tiempo)) + " s");
+}
+
+// ----- 🔥 Zona de fuego -----
+// Se mide con los puntos BASE (sin el ×2) ganados en los últimos FUEGO_VENTANA segundos de juego (el reloj de «vivo»: no cuenta pausas ni el rato antes del primer toque).
+function actualizarFuego() {
+  while (eventos.length && eventos[0].t < vivo - FUEGO_VENTANA) eventos.shift();
+  let s = 0;
+  for (const e of eventos) s += e.p;
+  if (!fuego && s >= FUEGO_PUNTOS) {
+    fuego = true;
+    poner($("lab-puntos"), "Puntos 🔥×" + FUEGO_X);
+    pops.push({ x: geo.w / 2, y: geo.h / 2, t: 0, txt: "🔥 ¡ZONA DE FUEGO! ×" + FUEGO_X, grande: true, dur: 1.4 });
+  } else if (fuego && s < FUEGO_SALIR) {
+    fuego = false;
+    poner($("lab-puntos"), "Puntos");
+  }
+}
+function apagarFuego() {                            // al empezar, terminar o salir: todo a cero y sin llamas
+  fuego = false; intensidad = 0; eventos = []; chispas = [];
+  poner($("lab-puntos"), "Puntos");
+  fctx.clearRect(0, 0, fcv.width, fcv.height);
+}
+const MOVIMIENTO_REDUCIDO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Llamas en los bordes de TODA la pantalla: un resplandor que late y chispas que suben (abajo) o se meten (a los lados). Sube y baja suavemente (intensidad)
+function dibujarFuego(dt) {
+  intensidad = Math.max(0, Math.min(1, intensidad + (fuego ? dt / 0.4 : -dt / 0.7)));
+  const W = fcv.width, H = fcv.height;
+  fctx.clearRect(0, 0, W, H);
+  if (intensidad <= 0) { chispas.length = 0; return; }
+  const esc = H / 360, ancho = Math.min(W, H) * 0.22;
+  const a = 0.5 * intensidad * (0.85 + 0.15 * Math.sin(performance.now() / 90));
+  const borde = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+    const g = fctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, "rgba(255,120,0," + a + ")"); g.addColorStop(0.45, "rgba(255,50,0," + a * 0.4 + ")"); g.addColorStop(1, "rgba(255,50,0,0)");
+    fctx.fillStyle = g; fctx.fillRect(rx, ry, rw, rh);
+  };
+  borde(0, H, 0, H - ancho * 1.5, 0, H - ancho * 1.5, W, ancho * 1.5);
+  borde(0, 0, ancho, 0, 0, 0, ancho, H);
+  borde(W, 0, W - ancho, 0, W - ancho, 0, ancho, H);
+  borde(0, 0, 0, ancho * 0.7, 0, 0, W, ancho * 0.7);
+  if (MOVIMIENTO_REDUCIDO) return;                  // sin chispas si la persona pidió menos movimiento
+  for (let n = Math.round(dt * 240 * intensidad + Math.random()); n > 0 && chispas.length < 220; n--) {
+    const lado = Math.random(), s = { vida: 0, max: 0.5 + Math.random() * 0.7, r: (10 + Math.random() * 18) * esc };
+    s.vida = s.max;
+    if (lado < 0.55) Object.assign(s, { x: Math.random() * W, y: H + 4, vx: (Math.random() - 0.5) * 20 * esc, vy: -(60 + Math.random() * 150) * esc });
+    else if (lado < 0.78) Object.assign(s, { x: -4, y: H * (0.3 + Math.random() * 0.7), vx: (20 + Math.random() * 60) * esc, vy: -(50 + Math.random() * 150) * esc });
+    else Object.assign(s, { x: W + 4, y: H * (0.3 + Math.random() * 0.7), vx: -(20 + Math.random() * 60) * esc, vy: -(50 + Math.random() * 150) * esc });
+    chispas.push(s);
+  }
+  fctx.globalCompositeOperation = "lighter";
+  chispas = chispas.filter((s) => {
+    s.vida -= dt; if (s.vida <= 0) return false;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    const f = s.vida / s.max, r = s.r * (0.5 + f * 0.8), col = f > 0.65 ? "255,230,120" : f > 0.35 ? "255,140,20" : "230,40,10";
+    const g = fctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+    g.addColorStop(0, "rgba(" + col + "," + 0.6 * f * intensidad + ")"); g.addColorStop(1, "rgba(" + col + ",0)");
+    fctx.fillStyle = g; fctx.beginPath(); fctx.arc(s.x, s.y, r, 0, 6.2832); fctx.fill();
+    return true;
+  });
+  fctx.globalCompositeOperation = "source-over";
 }
 
 // ----- Toque: responde al instante, sin esperar a que termine ninguna caída -----
 lienzo.addEventListener("pointerdown", (e) => {
-  if (pantalla !== "juego" || fase !== "juego" || pausado || restante <= 0) return;
+  if (pantalla !== "juego" || fase !== "juego" || pausado) return;
   e.preventDefault();
   const b = lienzo.getBoundingClientRect(), cel = geo.cel;
   const c = Math.floor((e.clientX - b.left) / cel), py = (e.clientY - b.top) / cel;
@@ -270,9 +410,13 @@ lienzo.addEventListener("pointerdown", (e) => {
   const g = grupoEn(t, r, c);
   if (g.length < MIN_GRUPO) { pops.push({ x: (c + .5) * cel, y: py * cel, t: 0, txt: "✖", mal: true }); return; }
   empezo = true;
-  const p = puntosGrupo(g.length);
+  const base = puntosGrupo(g.length);                         // cada bloque roto vale PUNTOS_BLOQUE (10)
+  eventos.push({ t: vivo, p: base });
+  actualizarFuego();                                          // este toque ya cuenta para encender la zona de fuego (y entonces también se dobla)
+  const p = base * (fuego ? FUEGO_X : 1);
   puntos += p;
-  pops.push({ x: (c + .5) * cel, y: py * cel, t: 0, txt: "+" + p });
+  tiempo = Math.min(TIEMPO_MAX, tiempo + SEG_BASE + SEG_POR_BLOQUE * g.length);   // romper bloques suma tiempo, poquito a poquito
+  pops.push({ x: (c + .5) * cel, y: py * cel, t: 0, txt: "+" + p, fuego });
   quitarGrupo(t, g, dif.colores);
   jug = tamanosJugables(t);
   chips();
@@ -281,13 +425,15 @@ lienzo.addEventListener("pointerdown", (e) => {
 function terminar() {
   fase = "fin";
   const nuevo = guardarRecord(dif.colores, puntos);
+  tiempo = 0; fuego = false; poner($("lab-puntos"), "Puntos"); pintarTiempo();
   $("fin-puntos").textContent = "⭐ " + puntos.toLocaleString("es");
+  $("fin-tiempo").textContent = "⏱️ Aguantaste " + Math.floor(vivo) + " s";
   $("fin-record").textContent = nuevo ? "🏆 ¡Nuevo récord!" : "🏆 Tu récord: " + mejorDe(dif.colores).toLocaleString("es");
   $("fin").hidden = false;
   chips(); pintarBotonMenu();
 }
 
-// ----- Bucle: física de caída y dibujo -----
+// ----- Bucle: física de caída, tiempo, zona de fuego y dibujo -----
 let previo = performance.now();
 function cuadro(ahora) {
   const dt = Math.min(0.05, (ahora - previo) / 1000); previo = ahora;
@@ -296,12 +442,19 @@ function cuadro(ahora) {
       for (let r = FILAS - 1; r >= 0; r--) for (let c = 0; c < COLUMNAS; c++) {
         const k = t[r][c];
         if (k.y < r) { k.v = Math.min(V_MAX, k.v + GRAVEDAD * dt); k.y = Math.min(r, k.y + k.v * dt); if (k.y >= r) k.v = 0; }
+        if (k.tr < 1) k.tr = Math.min(1, k.tr + dt / 0.16);   // fundido de un bloque suelto que cambió de color
       }
       for (const p of pops) p.t += dt;
-      pops = pops.filter((p) => p.t < 0.7);
-      if (fase === "juego" && empezo) { restante -= dt; chips(); if (restante <= 0) { restante = 0; terminar(); } }
+      pops = pops.filter((p) => p.t < (p.dur || 0.7));
+      if (fase === "juego" && empezo) {
+        vivo += dt; tiempo -= dt;                              // el reloj corre desde el primer toque
+        actualizarFuego();
+        if (tiempo <= 0) terminar();
+      }
     }
+    chips(); pintarTiempo();
     dibujar();
+    dibujarFuego(pausado ? 0 : dt);
   }
   requestAnimationFrame(cuadro);
 }
@@ -309,29 +462,24 @@ function cuadro(ahora) {
 function dibujar() {
   const { cel, w, h } = geo;
   ctx.clearRect(0, 0, w, h); // transparente: se ve la madera
-  ctx.fillStyle = "rgba(25,14,6,.42)";
+  ctx.fillStyle = "rgba(25,14,6,.55)";
   ctx.beginPath(); ctx.roundRect(0, 0, w, h, 10); ctx.fill();
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
-  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "bold " + Math.floor(cel * 0.46) + "px system-ui, sans-serif";
   for (let r = 0; r < FILAS; r++) for (let c = 0; c < COLUMNAS; c++) {
     const k = t[r][c], x = c * cel, y = k.y * cel;
     if (y + cel < 0) continue;
-    const ok = jug[r * COLUMNAS + c] > 0, m = cel * (ok ? 0.04 : 0.09);
-    ctx.globalAlpha = ok ? 1 : 0.68;
-    ctx.fillStyle = COLORES[k.c];
-    ctx.beginPath(); ctx.roundRect(x + m, y + m, cel - 2 * m, cel - 2 * m, cel * 0.22); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.28)";
-    ctx.beginPath(); ctx.roundRect(x + m + 2, y + m + 2, cel - 2 * m - 4, (cel - 2 * m) * 0.38, cel * 0.16); ctx.fill();
-    if (ok) { ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke(); }
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.fillText(FORMAS[k.c], x + cel / 2, y + cel / 2 + 1);
+    ctx.globalAlpha = jug[r * COLUMNAS + c] > 0 ? 1 : 0.72;   // un bloque que quedó solo (no se puede quitar) se ve un poco apagado
+    if (k.tr < 1) ctx.drawImage(spr[k.de], x, y, cel, cel);   // fundido: primero el color anterior…
+    if (k.tr < 1) ctx.globalAlpha *= k.tr;
+    ctx.drawImage(spr[k.c], x, y, cel, cel);                  // …y encima el nuevo
   }
   ctx.globalAlpha = 1;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const p of pops) {
-    ctx.globalAlpha = Math.max(0, 1 - p.t / 0.7);
-    ctx.font = "800 " + Math.floor(cel * 0.8) + "px system-ui, sans-serif";
-    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.fillStyle = p.mal ? "#ff9a9a" : "#fff4c2";
-    const y = p.y - p.t * cel * 3;
+    ctx.globalAlpha = Math.max(0, 1 - p.t / (p.dur || 0.7));
+    ctx.font = "800 " + Math.floor(Math.max(cel * (p.grande ? 1.05 : 0.8), 14)) + "px system-ui, sans-serif";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.fillStyle = p.mal ? "#ff9a9a" : p.fuego || p.grande ? "#ffb347" : "#fff4c2";
+    const y = p.y - p.t * cel * (p.grande ? 0.8 : 3);
     ctx.strokeText(p.txt, p.x, y); ctx.fillText(p.txt, p.x, y);
   }
   ctx.restore();
