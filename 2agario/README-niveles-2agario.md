@@ -15,7 +15,16 @@
 - `node 2agario/verificar-2agario.mjs` (o `revisar`): niveles (tipos por país, primer nivel de masa, México fácil, techos, estrellas), partidas cortas de las 5 dificultades de masa + 3 acosos + 3 de buscar, reparto de rasgos, cada rasgo por separado, bot buscado (nombre, masa fija, sin rasgos) y que se gana un nivel de masa y uno de tiempo. Hoy: **«Todo cumple»**.
 - `node 2agario/verificar-2agario.mjs acoso 8 200` y `... buscar 8 300`: miden con el jugador automático. Resultado de hoy: acoso → mediana 200 s con 😠, 173 s con 🤬 y 74 s con 👿 (6 vidas, tope 200 s). Buscar (jugador que va directo al buscado en cuanto es 30 % más grande) → lo encontró 4/8 en Fácil (mediana 152 s), 2/8 en Normal (231 s) y 0/8 en Difícil, donde hace falta pesar más de 312 y el buscado casi corre como tú.
 
+## Metas calibradas (29 nov 2026, `niveles-2agario.js`)
+- Medido con el jugador automático (un piso: una persona lo hace mejor porque se divide y usa portales): `calibrar 30 1 2 3`, `acoso 10 420`, `buscar 8 300`.
+- **Masa:** de 80 a 700 (`MASA_FIN`), techos `TECHO_MASA = [750, 650, 550]` (Fácil · Normal · Difícil). El automático llega a 600 el 37 % / 30 % / 10 % y tarda ~6 min; los techos quedan donde una persona los logra en pocos minutos.
+- **Tiempo:** de 45 s a 5 min (`TIEMPO_FIN`), techos `TECHO_TIEMPO = [300, 240, 180]`. Con 😠 la mediana del automático pasa de 420 s; con 🤬 el 50 % llega a 240 s; con 👿 el 50 % llega a 120 s.
+- **Buscar:** bot buscado más suave en Normal (160, fuga 0.87) y Difícil (210, fuga 0.92). El automático (que va directo al buscado al ser 30 % más grande) lo encontró 6/8 en Fácil, 2/8 en Normal y 1/8 en Difícil. Estrellas: 240 · 180 · 130 · 90 · 60 s.
+- Reparto de metas: los niveles de México piden 60-110; los del último país, 500-750 de masa o 180-240 s. Pocas metas topan con su techo en Fácil (6 de 899) y más en Difícil (94 de 515), como se busca.
+- **Botones del mapa:** el color es la dificultad (🟢 Fácil · 🔵 Normal · 🔴 Difícil) y el ícono (🎯 ⏱️ 🔎) es el tipo; los niveles pasados muestran sus estrellas. El ℹ️ Info explica niveles, tipos, bots y Modo libre.
+- **Desde que se publique, no cambies** `TECHO_*`, `MASA_*`, `TIEMPO_*`, `ACOSO`, `BUSQUEDA` ni `TEMAS`: los jugadores verían otro nivel con el mismo número.
+
 ## Falta
-- **Sin probar en navegador ni celular:** pantalla del Modo libre (3 filas de botones), cuadros «Faltan» / «Busca a» / «Pista», aro dorado y punto del minimapa, pantalla de fin con Reintentar y Mapa, y los nuevos botones con sus iconos en el mapa (🎯 ⏱️ 🔎 debajo del número).
-- **Metas provisionales** (`TECHO_MASA`, `TECHO_TIEMPO`, metas de masa y de tiempo, `escalonDe`, `monedasDe`): el jugador automático es un piso. Hay que jugar con gente y afinar **antes de publicar**; después ya no se cambian. Conviene revisar sobre todo el buscar Difícil (puede ser casi imposible) y 👿 (mediana de 74 s con el jugador automático).
-- Sin avisos en pantalla del rasgo de cada bot (no se dibuja nada): si se quiere ver quién es acosador, elusivo, etc., hay que agregarlo.
+- **Sin probar en navegador ni celular:** pantalla del Modo libre (3 filas de botones), cuadros «Faltan» / «Busca a» / «Pista», aro dorado y punto del minimapa, fin con Reintentar y Mapa, y los botones del mapa con color e ícono.
+- Jugar unos niveles con gente antes de publicar (sobre todo 👿 y buscar Difícil). `monedasDe` (15 a 40) sigue provisional; `PROBAR_NIVELES` debe quedar en `false`.
+- Los rasgos de los bots no se dibujan; si se quiere ver quién es quién, hay que agregarlo.

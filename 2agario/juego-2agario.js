@@ -113,6 +113,7 @@ const TIPOS = [
   { id: "buscar", emoji: "🔎", nombre: "Buscar", titulo: "Dificultad del bot buscado" },
 ];
 const ICONO_TIPO = { masa: "🎯", tiempo: "⏱️", buscar: "🔎" };
+const CLASE_DIF = ["b-verde", "b-azul", "b-rojo"], NOMBRE_DIF = ["Fácil", "Normal", "Difícil"];   // dif 0-2 de un nivel (el mismo color en los tres tipos)
 let cfg = DIFICULTADES[2];               // la dificultad de la partida en curso
 let libreTipo = "masa";                  // el tipo elegido en la pantalla del Modo libre
 const libreIdx = { masa: 2, tiempo: 0, buscar: 0 };   // la dificultad elegida para cada tipo
@@ -1097,10 +1098,10 @@ const mapa = montarMapa({
   progreso: () => { const h = hechoMax(); return { hecho: h, max: Math.min(TOTAL, h + 1) }; },
   jugarNivel: (n) => jugarNivel(n - 1),
   infoNivel: (n) => {
-    const e = prog.est[n] || 0;
-    if (e) return { sub: "", aria: e + (e === 1 ? " estrella" : " estrellas"), estrellasHtml: estrellasHtml(e) };   // nivel pasado: sus estrellas
-    const L = NIVELES[n - 1];
-    return L ? { sub: ICONO_TIPO[L.tipo], aria: L.tipo === "masa" ? "llega a la masa" : L.tipo === "tiempo" ? "sobrevive" : "busca al bot" } : { sub: "🚧", aria: "todavía no está creado" };   // 🎯 masa · ⏱️ tiempo · 🔎 buscar
+    const e = prog.est[n] || 0, L = NIVELES[n - 1];
+    const clase = L ? CLASE_DIF[L.dif] : "b-azul", dif = L ? NOMBRE_DIF[L.dif] : "";       // el color del botón es la dificultad: verde Fácil · azul Normal · rojo Difícil
+    if (e) return { sub: "", clase, aria: dif + ", " + e + (e === 1 ? " estrella" : " estrellas"), estrellasHtml: estrellasHtml(e) };   // nivel pasado: sus estrellas
+    return L ? { sub: ICONO_TIPO[L.tipo], clase, aria: dif + ", " + (L.tipo === "masa" ? "llega a la masa" : L.tipo === "tiempo" ? "sobrevive" : "busca al bot") } : { sub: "🚧", aria: "todavía no está creado" };   // 🎯 masa · ⏱️ tiempo · 🔎 buscar
   },
 });
 // Estrellitas de un escalón (1-6): 1 a 3 doradas; 4 a 6 = las tres, con 1 a 3 moradas que reemplazan a las doradas
@@ -1273,6 +1274,9 @@ function abrirInfo(alCerrar) {
   const v = ventana("ℹ️ Cómo se juega", alCerrar);
   v.texto("Come puntitos y células más pequeñas para crecer. Si una más grande que tú te toca, te come. Hay bots jugando en un mapa enorme.");
   v.texto("Las bolas azules brillantes sueltan un montón de puntitos al tocarlas, y los portales morados te llevan a otra parte del mapa (se ven en el minimapa).");
+  v.texto("Niveles: el color del botón es la dificultad (verde fácil, azul normal, rojo difícil) y el ícono es el tipo. 🎯 llega a la masa de la meta · ⏱️ sobrevive el tiempo de la meta mientras los bots te acosan · 🔎 encuentra y cómete al bot con nombre que huye de ti (tienes que ser 25 % más grande; a los 75 s el minimapa lo señala). Ganas de 1 a 6 estrellas según qué tan bien lo hagas.");
+  v.texto("Los bots no son todos iguales: algunos te siguen mucho rato, otros huyen de todo, otros se dividen porque sí y otros solo buscan comida.");
+  v.texto("♾️ Modo libre: sin metas, con los tres tipos y sus dificultades; guarda tus récords.");
   v.texto("Celular: arrastra el dedo para moverte y toca ✂️ para dividirte. Computadora: mueve el mouse o usa las flechas/WASD; barra espaciadora para dividirte.");
   v.boton("", "Entendido", "b-verde", () => v.cerrar()).firstChild.remove();
 }
