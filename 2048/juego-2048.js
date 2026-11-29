@@ -1,10 +1,10 @@
 // PROYECTO: 2048 (portal Juegos) · Ruta: 2048/juego-2048.js
-// El clásico 2048: desliza para juntar números iguales. Tableros de 3×3 a 15×15, deshacer, mejor puntaje por tamaño y la partida se guarda sola.
+// El clásico 2048: desliza para juntar números iguales. Tableros de 3×3 a 15×15, deshacer, un solo récord (mejor puntaje) por tamaño y la partida se guarda sola.
+// SIN FINAL: no hay pantalla de victoria; se juega hasta quedarse sin movimientos. El Modo libre NO da puntos al perfil (solo el récord de cada tablero).
 // Inicio con mapa SIN pantalla de inicio (ESTANDARES-juegos.md, sección 13; referencia: Buscaminas): al abrir se ve el MAPA del país donde va el jugador,
 // con ♾️ Modo libre (elegir tablero) e ℹ️ Info arriba; ⚙️ Ajustes en la esquina de arriba a la izquierda, en el lugar del ☰ mientras el ☰ está oculto.
 // Los NIVELES todavía no están creados: niveles-2048.js solo sortea el TAMAÑO del tablero de cada uno de los 3 900 (195 países × 20).
 // Ajustes rápidos aquí arriba:
-import { encolarPuntos } from "../compartido/cola-puntos.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";     // mapa de niveles estándar (con agua que sube)
@@ -12,12 +12,11 @@ import { configMapa, POR_ETAPA, TOTAL_NIVELES } from "./niveles-2048.js";
 
 const TAMANOS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];   // tableros del Modo libre (los niveles usan de 3×3 a 15×15, ver niveles-2048.js)
 const TAM_VISIBLES = 8;       // el Modo libre muestra hasta este tamaño; el resto sale con «➕ Mostrar más tableros»
-const META = 2048;            // al crear este número aparece el aviso de victoria (puedes seguir jugando)
-const META_POR_TAM = { 3: 256 };   // en el 3×3 el 2048 es imposible (lo más alto que se logra ronda 256–512): ahí la meta es otra
+const META = 2048;            // al crear este número sale un aviso pequeño y la ficha se pinta dorada; el juego NO se detiene
+const META_POR_TAM = { 3: 128 };   // 3×3: el 2048 es imposible (con juego casi perfecto se llega a 256, rara vez a 512; ver bot-2048.mjs): la «ficha dorada» es el 128
 const PROB_4 = 0.1;           // probabilidad de que salga un 4 en vez de un 2
 const MAX_DESHACER = 30;
 const MS_DESLIZA = 150;       // lo que tarda una ficha en deslizarse a su lugar (también lo usa el CSS, por --desliza)
-const PUNTOS_POR_PERFIL = 25; // al perfil se envía 1 punto por cada 25 del juego (jugador.js limita a 1000 por envío)
 const ID_JUEGO = "2048";
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +26,7 @@ document.documentElement.style.setProperty("--desliza", MS_DESLIZA + "ms");
 let N = 4, celda = 80, hueco = 10, meta = META;
 const metaDe = (n) => META_POR_TAM[n] || META;
 let fichas = [], puntos = 0, mejor = 0, historial = [];
-let ganoMostrado = false, terminado = false, enviados = 0, idFicha = 0;
+let ganoMostrado = false, terminado = false, idFicha = 0;
 
 // Mejores puntajes por tamaño en una sola clave { "4": n, "5": n, "6": n } para sincronizarlos con la cuenta de Google.
 // (Antes eran claves sueltas «2048-mejor-N»: se pasan solas a la nueva.)
@@ -174,14 +173,13 @@ function sinMovimientos() {
 }
 
 function revisar() {
-  if (!ganoMostrado && fichas.some((t) => t.v >= meta)) {
+  if (!ganoMostrado && fichas.some((t) => t.v >= meta)) {   // aviso, no ventana: el juego sigue (y no se repite en esta partida)
     ganoMostrado = true; guardar();
-    velo("🏆 ¡Llegaste a " + meta + "!", "Puedes seguir jugando para conseguir un número aún mayor.", [["Seguir jugando", cerrarVelo, true], ["Nueva partida", nueva]]);
-    enviar();
-  } else if (sinMovimientos()) {
+    avisar("🏆 ¡Llegaste a " + meta + "! Sigue: el juego solo termina si te quedas sin movimientos.");
+  }
+  if (sinMovimientos()) {   // es un «if» aparte: si la ficha meta llena el tablero, también se detecta el fin
     terminado = true; guardar();
     velo("Sin movimientos", "Puntos: " + puntos + " · Número más alto: " + Math.max(...fichas.map((t) => t.v)), [["Nueva partida", nueva, true], ["Deshacer", deshacer]]);
-    enviar();
   }
 }
 
@@ -194,7 +192,7 @@ function marcador() {
 }
 const instantanea = () => ({ f: fichas.map((t) => ({ v: t.v, r: t.r, c: t.c })), p: puntos });
 function guardar() {
-  try { localStorage.setItem("2048-partida-" + N, JSON.stringify({ ...instantanea(), g: ganoMostrado, e: enviados, h: historial.slice(-10) })); } catch (e) {}
+  try { localStorage.setItem("2048-partida-" + N, JSON.stringify({ ...instantanea(), g: ganoMostrado, h: historial.slice(-10) })); } catch (e) {}
 }
 function restaurar(s) {
   limpiar();
@@ -207,23 +205,9 @@ function deshacer() {
   terminado = false; cerrarVelo(); marcador(); guardar();
 }
 
-// ----- Puntos al perfil (solo suben, nunca se repiten al deshacer) -----
-// Se anotan al instante en el dispositivo (cola) y se envían al perfil cuando haya internet y sesión.
-async function enviar() {
-  const falta = Math.floor(puntos / PUNTOS_POR_PERFIL) - enviados;
-  if (falta <= 0) return;
-  enviados += falta; guardar();
-  encolarPuntos(ID_JUEGO, falta);
-  let pendientes = 1;
-  try { pendientes = await (await import("../compartido/progreso.js")).vaciarPuntos(); } catch (e) {}
-  $("msg").textContent = pendientes === 0
-    ? "Puntos guardados en tu perfil."
-    : "Puntos guardados en este dispositivo; se enviarán a tu perfil cuando tengas internet y hayas entrado con Google.";
-}
-
 // ----- Ventana de avisos -----
 function velo(titulo, texto, botones) {
-  $("veloTitulo").textContent = titulo; $("veloTexto").textContent = texto; $("msg").textContent = "";
+  $("veloTitulo").textContent = titulo; $("veloTexto").textContent = texto;
   const cont = $("veloBotones"); cont.innerHTML = "";
   for (const [t, fn, principal] of botones) {
     const b = document.createElement("button");
@@ -236,9 +220,8 @@ function cerrarVelo() { $("velo").hidden = true; }
 
 // ----- Partidas -----
 function nueva() {
-  enviar();
   cerrarVelo(); limpiar();
-  puntos = 0; historial = []; ganoMostrado = false; terminado = false; enviados = 0;
+  puntos = 0; historial = []; ganoMostrado = false; terminado = false;
   nuevaFicha(); nuevaFicha();
   marcador(); guardar();
 }
@@ -250,7 +233,7 @@ function cargarTamano() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem("2048-partida-" + N)); } catch (e) {}
   if (s && Array.isArray(s.f) && s.f.length && s.f.every((o) => o.r < N && o.c < N)) {
-    restaurar(s); historial = Array.isArray(s.h) ? s.h : []; ganoMostrado = !!s.g; enviados = s.e || 0;
+    restaurar(s); historial = Array.isArray(s.h) ? s.h : []; ganoMostrado = !!s.g;
     terminado = sinMovimientos();
     marcador();
     if (terminado) revisar();
@@ -285,7 +268,6 @@ function pintarBotonMenu() {
   btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
 }
 function jugarLibre(n) {
-  enviar();
   N = n; tamLibre = n;
   try { localStorage.setItem("2048-tam", String(n)); } catch (e) {}
   irA("juego"); cargarTamano();
@@ -310,7 +292,7 @@ function pintarLibre() {
   mas.textContent = verMas ? "➖ Menos tableros" : "➕ Mostrar más tableros";
   mas.addEventListener("click", () => { verMas = !verMas; if (!verMas && tamLibre > TAM_VISIBLES) tamLibre = TAM_VISIBLES; pintarLibre(); });
   tf.appendChild(mas);
-  $("nota-libre").textContent = "Meta: llegar al " + metaDe(tamLibre) + ". Tu partida de cada tamaño se guarda sola en este dispositivo.";
+  $("nota-libre").textContent = "Sin final: juega hasta quedarte sin movimientos (la ficha dorada es la " + metaDe(tamLibre) + "). Tu partida de cada tamaño se guarda sola y aquí solo cuenta tu récord.";
   const r = mejores[tamLibre];
   $("libre-record").textContent = r ? `🏆 Récord ${tamLibre}×${tamLibre}: ${r} puntos` : `🏆 Aún sin jugar el ${tamLibre}×${tamLibre}`;
 }
@@ -328,9 +310,9 @@ function mostrarInfo() {
   for (const x of [
     "Desliza el dedo (o usa las flechas / WASD) para mover todas las fichas hacia un lado.",
     "Cuando dos fichas con el mismo número chocan, se juntan en una con la suma.",
-    "Llega a la ficha 2048 (en el tablero de 3×3, a la de 256). Después puedes seguir jugando para conseguir una más alta.",
+    "No hay final: sigue juntando fichas hasta que te quedes sin movimientos. La ficha dorada es la 2048 (en el 3×3, la 128), pero puedes llegar mucho más lejos.",
     "↶ Deshacer vuelve atrás hasta " + MAX_DESHACER + " movimientos. 🔄 empieza una partida nueva.",
-    "Los niveles del mapa todavía no están creados: por ahora se juega en ♾️ Modo libre, donde eliges el tamaño del tablero.",
+    "En ♾️ Modo libre eliges el tamaño y solo cuenta tu mejor puntaje de cada tablero (no suma puntos al perfil). Los niveles del mapa todavía no están creados.",
   ]) {
     const q = document.createElement("p");
     q.textContent = x;
@@ -404,7 +386,7 @@ const pausa = crearMenuPausa({
   ayudaSalir: "Tu partida queda guardada en este dispositivo.",
   puedeAbrir: () => pantalla === "juego" && $("velo").hidden && !ajustesAbierto,
   extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausa.abrir() }) }],   // el ☰ está a la vista: Ajustes va aquí dentro
-  alSalir: () => { enviar(); irA("libre"); },
+  alSalir: () => irA("libre"),
 });
 $("barra-juego").addEventListener("click", () => pausa.abrir());
 // ☰: dentro de una vista interna del mapa = «Atrás» · en una partida = Pausa · en las opciones del Modo libre = mapa
@@ -464,7 +446,6 @@ addEventListener("pointerup", (e) => {
   mover(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0);
 });
 addEventListener("pointercancel", () => (p0 = null));
-document.addEventListener("visibilitychange", () => { if (document.hidden) enviar(); });
 
 // Arranque: lo primero que se ve es el MAPA (el país donde va el jugador; México si es nuevo), con «▶ Jugar» en el centro
 irA("mapa");
