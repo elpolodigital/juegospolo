@@ -1,6 +1,6 @@
 // Ruta: cortafrutas/juego-cortafrutas.js
-// Corta Frutas (id de puntos: «cortafrutas»; el nombre es provisional). «Inicio con mapa» (ESTANDARES-juegos.md, sección 13; referencia: 5deslizante).
-// Por ahora solo el MENÚ: pantalla de inicio (una sola vez) → mapa de países (el menú principal) · Modo libre · ⚙️ Ajustes.
+// Corta Frutas (id de puntos: «cortafrutas»; el nombre es provisional). «Inicio con mapa» SIN pantalla de inicio (ESTANDARES-juegos.md, sección 13, versión del 27 nov 2026; referencia: Buscaminas).
+// Por ahora solo el MENÚ: el juego abre DIRECTO en el mapa de países (es el único menú principal) · ♾️ Modo libre · ℹ️ Info · ⚙️ Ajustes (esquina de arriba a la izquierda).
 // La partida (frutas, corte, bombas) todavía no existe: iniciarPartida() y jugarNivel() son los puntos donde se conectará.
 // Mapa solo de países (A-bis): 195 países × 20 niveles = 3 900 niveles (México primero). Los niveles ya están hechos (niveles-cortafrutas.js); falta conectar la partida.
 import { crearEtapas } from "../compartido/etapas-mapa.js";
@@ -82,26 +82,29 @@ const mapa = montarMapa({
   unPais: true,                // se abre el país donde va el jugador; 🗺️ Mapa = el mundo con los países abiertos y, al tocar uno, sus 20 niveles
   columnas: 4,                 // los 20 niveles de un país: 4 columnas × 5 filas
   etiquetaContinuar: () => (hechoMax() === 0 ? "▶ Jugar" : "▶ Continuar"),
-  botonesExtra: [{ icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: () => mostrar("pantalla-libre") }],   // el Modo libre se abre desde el mapa
+  botonesExtra: [{ icono: "♾️", texto: "Modo libre", clase: "b-morado", fn: () => mostrar("pantalla-libre") }],   // el Modo libre se abre desde el mapa (arriba)
+  alInfo: () => abrirInfo(),   // ℹ️ Info: «Cómo se juega»
   alCambiarVista: (esPrincipal) => { mapaEnPrincipal = esPrincipal; pintarBotonMenu(); },
   progreso: () => { const h = hechoMax(); return { hecho: h, max: Math.min(TOTAL, h + 1) }; },
   jugarNivel: (n) => jugarNivel(n),
   infoNivel: () => (HAY_NIVELES ? { sub: "", aria: "" } : { sub: "🚧", aria: "todavía no está creado" }),
 });
-function abrirMapa(n) { mostrar("pantalla-niveles"); mapa.abrir(n || Math.min(TOTAL, hechoMax() + 1)); }
+function abrirMapa(n) { mostrar("pantalla-niveles"); mapa.abrir(n || Math.min(TOTAL, hechoMax() + 1)); pintarBotonMenu(); }
 
-// ----- Pantallas: «pantalla-inicio» (una sola vez) · «pantalla-libre» · «pantalla-niveles» (= el mapa) -----
-// ☰ (13.3): oculto en la pantalla de inicio y en la vista principal del mapa · «Atrás» en las vistas internas del mapa · «Volver al menú principal» en el Modo libre.
+// ----- Pantallas: «pantalla-libre» y «pantalla-niveles» (= el mapa). NO hay pantalla de inicio: el juego arranca con abrirMapa() (al final del archivo) -----
+// ☰ y ⚙️ NUNCA se ven a la vez (13.3): en la vista principal del mapa el ☰ está oculto y el ⚙️ ocupa su lugar; en las vistas internas del mapa («Atrás»)
+// y en el Modo libre («Volver al menú principal») se ve el ☰ y el ⚙️ se oculta (Ajustes vuelve a estar a un paso atrás).
 function pintarBotonMenu() {
   const enMapa = mapa.abierto();
-  $("btn-menu").hidden = !$("pantalla-inicio").hidden || (enMapa && mapaEnPrincipal);
+  const sinMenu = enMapa && mapaEnPrincipal;
+  $("btn-menu").hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
   const texto = enMapa ? "Atrás" : "Volver al menú principal";
-  $("btn-menu").innerHTML = '<span class="b-ico">☰</span>';   // cuadrado, solo icono: el texto va en title y aria-label
-  $("btn-menu").title = texto; $("btn-menu").setAttribute("aria-label", texto);
+  $("btn-menu").title = texto; $("btn-menu").setAttribute("aria-label", texto);   // cuadrado, solo icono: el texto va en title y aria-label
 }
 function mostrar(nombre) {
   if (nombre === "inicio") { abrirMapa(); return; }           // «inicio» siempre significa «abrir el mapa» (13.1)
-  for (const p of ["pantalla-inicio", "pantalla-libre"]) $(p).hidden = p !== nombre;
+  $("pantalla-libre").hidden = nombre !== "pantalla-libre";
   if (nombre !== "pantalla-niveles") mapa.cerrar();
   pintarBotonMenu();
   if (nombre === "pantalla-libre") pintarLibre();
@@ -144,19 +147,16 @@ function jugarNivel(n) {
 }
 
 // ----- Botones y teclado -----
-// Jugar: el nivel que toca; mientras no se haya pasado ninguno, abre el mapa en el nivel 1 (con ▶ Jugar en el centro de México)
-$("btn-inicio-jugar").addEventListener("click", () => { if (hechoMax() === 0) abrirMapa(1); else jugarNivel(Math.min(TOTAL, hechoMax() + 1)); });
-$("btn-inicio-libre").addEventListener("click", () => mostrar("pantalla-libre"));
-$("btn-inicio-mapa").addEventListener("click", () => abrirMapa());
 $("btn-libre-jugar").addEventListener("click", () => iniciarPartida(libreModo, libreDif));
-// ☰: dentro de una vista del mapa (Mapa, Niveles) vuelve «Atrás» a su vista principal; en el Modo libre vuelve al menú principal (el mapa).
-// (Cuando exista la partida: en un nivel preguntará «¿Salir?» y en el Modo libre abrirá su pausa; ver 13.6 y 13.7.)
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());
+// ☰: dentro de una vista del mapa (🌍 Mapa, 🗂️ Niveles) vuelve «Atrás» a su vista principal; en el Modo libre vuelve al menú principal (el mapa).
+// (Cuando exista la partida: en un nivel preguntará «¿Salir?» y en el Modo libre abrirá su pausa; ver 13.6 y 13.7. Ahí ⚙️ Ajustes va dentro de esas ventanas.)
 $("btn-menu").addEventListener("click", () => {
   if (mapa.abierto() && !mapa.esPrincipal()) mapa.principal();
   else mostrar("inicio");
 });
 // Esc: en el Modo libre vuelve al mapa; dentro del mapa lo maneja el propio mapa (sube un paso) y en su vista principal no hace nada
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pantalla-libre").hidden && !ajustesAbierto) mostrar("inicio"); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pantalla-libre").hidden && !ventanaAbierta) mostrar("inicio"); });
 
 // ----- BORRAR TODO EL HISTORIAL (temporal, para pruebas: ver MOSTRAR_BORRAR_HISTORIAL) -----
 // Devuelve true (también se borró en la cuenta), false (no se pudo borrar en la cuenta) o null (no había sesión).
@@ -178,39 +178,71 @@ async function borrarHistorial() {
   } catch (e) { console.warn("borrar historial (nube):", e.code || e.message); return false; }
 }
 
-// ----- ⚙️ Ajustes (13.8): madera clara/oscura · copia de seguridad · (pruebas) borrar historial · Cerrar -----
-let ajustesAbierto = false;
-function abrirAjustes() {
-  if (ajustesAbierto) return;
-  ajustesAbierto = true;
+// ----- Ventanas con el estilo de la pausa (.pausa-fondo + .pausa-panel): ⚙️ Ajustes (13.8) e ℹ️ Info -----
+// Se cierran con Esc, tocando fuera o con su botón. Sin confirm(). `alCerrar` se llama al cerrar (así, en una partida, la pausa puede volver a abrirse).
+let ventanaAbierta = false;
+const el = (tag, clase, texto) => { const x = document.createElement(tag); if (clase) x.className = clase; if (texto != null) x.textContent = texto; return x; };
+function abrirVentana(titulo, clase, alCerrar) {
+  ventanaAbierta = true;
   const foco = document.activeElement;
-  const el = (tag, clase, texto) => { const x = document.createElement(tag); if (clase) x.className = clase; if (texto != null) x.textContent = texto; return x; };
   const fondo = el("div", "pausa-fondo");
-  fondo.setAttribute("role", "dialog"); fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", "Ajustes");
-  const panel = el("div", "pausa-panel aj-panel");
+  fondo.setAttribute("role", "dialog"); fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", titulo);
+  const panel = el("div", "pausa-panel " + clase);
+  const v = { panel, bloqueada: false, cerrar };
+  function cerrar() {
+    fondo.remove(); removeEventListener("keydown", tecla, true); ventanaAbierta = false;
+    try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+    if (alCerrar) alCerrar();
+  }
+  const tecla = (e) => { if (e.key === "Escape" && !v.bloqueada) { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+  addEventListener("keydown", tecla, true);
+  fondo.addEventListener("click", (e) => { if (e.target === fondo && !v.bloqueada) cerrar(); });
+  panel.append(el("h2", "", titulo));
+  fondo.appendChild(panel);
+  document.body.appendChild(fondo);
+  return v;
+}
+function botonEn(lista, icono, texto, clase, fn) {
+  const b = el("button", "b3d txt " + clase); b.type = "button";
+  if (icono) b.append(el("span", "b-ico", icono));
+  b.append(el("span", "", texto));
+  b.addEventListener("click", fn);
+  lista.appendChild(b);
+  return b;
+}
+const enfocarPrimero = (v) => { try { v.panel.querySelector("button").focus({ preventScroll: true }); } catch (e) {} };
+
+// ℹ️ Info: «Cómo se juega» (provisional: describe el motor en tiempo real de motor-cortafrutas.js)
+const INFO = [
+  "Desliza el dedo (o el ratón) para cortar las frutas antes de que caigan.",
+  "🍉 Hay frutas de 1, 2 y 3 puntos: las más chicas valen más.",
+  "💣 Si tu tajo toca una bomba, explota y pierdes 1 vida.",
+  "❤️ Tienes 3 vidas: pierdes una por cada fruta que se escapa y por cada bomba que explota.",
+  "⭐ Al final sale la fruta final: córtala en cada uno de sus 5 segundos y todos sus puntos valen el triple. Si se escapa, no quita vida.",
+  "🗺️ En los niveles, las frutas salen en oleadas fijas: se gana sobreviviendo hasta la última oleada.",
+];
+function abrirInfo() {
+  if (ventanaAbierta) return;
+  const v = abrirVentana("ℹ️ Cómo se juega", "aj-panel");
+  for (const t of INFO) v.panel.append(el("p", "info-texto", t));
+  const lista = el("div", "pausa-opciones");
+  botonEn(lista, "", "Entendido", "b-cielo", () => v.cerrar());
+  v.panel.append(lista);
+  enfocarPrimero(v);
+}
+
+// ⚙️ Ajustes (13.8): madera clara/oscura · copia de seguridad · (pruebas) borrar historial · Cerrar. Se abre con el ⚙️ de la esquina (vista principal del mapa)
+function abrirAjustes({ alCerrar } = {}) {
+  if (ventanaAbierta) return;
+  const v = abrirVentana("⚙️ Ajustes", "aj-panel", alCerrar);
   const msg = el("p", "aj-nota"); msg.setAttribute("role", "status"); msg.hidden = true;
   const lista = el("div", "pausa-opciones");
   const decir = (t) => { msg.textContent = t; msg.hidden = !t; };
-  let ocupado = false;
-  const tecla = (e) => { if (e.key === "Escape" && !ocupado) { e.preventDefault(); e.stopPropagation(); cerrar(); } };
-  function cerrar() {
-    fondo.remove(); removeEventListener("keydown", tecla, true); ajustesAbierto = false;
-    try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
-  }
-  addEventListener("keydown", tecla, true);
-  fondo.addEventListener("click", (e) => { if (e.target === fondo && !ocupado) cerrar(); });
-  const boton = (icono, texto, clase, fn) => {
-    const b = el("button", "b3d txt " + clase); b.type = "button";
-    if (icono) b.append(el("span", "b-ico", icono));
-    b.append(el("span", "", texto));
-    b.addEventListener("click", fn);
-    lista.appendChild(b);
-    return b;
-  };
+  v.panel.append(msg, lista);
 
   // 🌙/☀️ Madera clara u oscura (el botón flotante está oculto: data-madera-boton="oculto")
   const oscura = () => document.documentElement.classList.contains("oscura");
-  const madera = boton(oscura() ? "☀️" : "🌙", oscura() ? "Madera clara" : "Madera oscura", "b-oro", async () => {
+  const madera = botonEn(lista, oscura() ? "☀️" : "🌙", oscura() ? "Madera clara" : "Madera oscura", "b-oro", async () => {
     try {
       const m = await import("../compartido/fondo-madera.js");
       m.alternarMadera();
@@ -219,21 +251,21 @@ function abrirAjustes() {
     } catch (e) { decir("No se pudo cambiar la madera."); }
   });
   // 💾 Copia de seguridad (compartido/almacen.js): se cierra Ajustes y se abre su propia ventana
-  boton("💾", "Copia de seguridad", "b-azul", () => {
-    cerrar();
+  botonEn(lista, "💾", "Copia de seguridad", "b-azul", () => {
+    v.cerrar();
     import("../compartido/almacen.js").then((m) => m.abrirPanelCopias()).catch(() => aviso("No se pudo abrir la copia de seguridad."));
   });
   if (MOSTRAR_BORRAR_HISTORIAL) {
     const TXT = "Borrar todo el historial y reiniciar";
-    const borrar = boton("🗑️", TXT, "b-rojo", async () => {
-      if (ocupado) return;
+    const borrar = botonEn(lista, "🗑️", TXT, "b-rojo", async () => {
+      if (v.bloqueada) return;
       if (!borrar.dataset.seguro) {                // primer toque: pide confirmar (sin confirm())
         borrar.dataset.seguro = "1"; borrar.lastChild.textContent = "¿Seguro? Toca otra vez para borrar TODO";
         decir("Se borran los niveles y récords (en este dispositivo y en tu cuenta). Es solo para pruebas.");
-        setTimeout(() => { if (!ocupado) { delete borrar.dataset.seguro; borrar.lastChild.textContent = TXT; } }, 5000);
+        setTimeout(() => { if (!v.bloqueada) { delete borrar.dataset.seguro; borrar.lastChild.textContent = TXT; } }, 5000);
         return;
       }
-      ocupado = true;
+      v.bloqueada = true;
       for (const b of lista.querySelectorAll("button")) b.disabled = true;
       decir("Borrando…");
       const enNube = await borrarHistorial();
@@ -241,17 +273,15 @@ function abrirAjustes() {
       setTimeout(() => location.reload(), enNube === false ? 3500 : 900);
     });
   }
-  boton("", "Cerrar", "b-cielo", () => cerrar());   // siempre al final, sin icono
-  panel.append(el("h2", "", "⚙️ Ajustes"), msg, lista);
-  fondo.appendChild(panel);
-  document.body.appendChild(fondo);
-  try { lista.querySelector("button").focus({ preventScroll: true }); } catch (e) {}
+  botonEn(lista, "", "Cerrar", "b-cielo", () => v.cerrar());   // siempre al final, sin icono
+  enfocarPrimero(v);
 }
-$("btn-inicio-ajustes").addEventListener("click", abrirAjustes);
 
-mostrar("pantalla-inicio");   // única vez que se ve: al abrir el juego
+// ----- ARRANQUE: directo al mapa (sin pantalla de inicio). Sin niveles pasados abre México con «▶ Jugar» en el centro; después, el país donde vas con «▶ Continuar» -----
+abrirMapa();
 
 // ----- Sesión y nube (opcionales: si Firebase no carga, el juego igual funciona) -----
+$("sesion").textContent = "Sin sesión";
 import("../compartido/jugador.js").then(({ alCambiarSesion }) =>
   alCambiarSesion((u) => { $("sesion").textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })
 ).catch(() => { $("sesion").textContent = "Sin sesión"; });
