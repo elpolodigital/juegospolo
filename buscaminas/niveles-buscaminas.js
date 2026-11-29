@@ -109,7 +109,37 @@ export function configMapa(n) {
   const pais = Math.floor((n - 1) / POR_ETAPA), k = (n - 1) % POR_ETAPA;
   let lista = cache.get(pais);
   if (!lista) { lista = construirPais(pais); cache.set(pais, lista); }
-  return { ...lista[k], puntos: 1 };            // puntos del portal: 1 por nivel, solo la primera vez que se pasa (ESTANDARES-juegos.md, sección 12)
+  const c = lista[k];
+  return { ...c, puntos: 1, monedas: monedasDe(c.minas) };   // puntos del portal: 1 por nivel, solo la primera vez que se pasa (ESTANDARES-juegos.md, sección 12)
+}
+
+// ===== Monedas (solo niveles del mapa; el Modo libre no da) =====
+// De 15 a 45 por nivel según sus minas, una sola vez por nivel. México (20 niveles) paga 300 en total; todo el juego, 92 295.
+export const monedasDe = (minas) => acotar(Math.round(10 + 0.35 * minas), 15, 45);
+
+// Total de monedas ganadas al haber pasado los niveles 1..hecho (el saldo = esto − lo gastado en boosts). Se guarda una suma acumulada por nivel.
+const ACUM = [0];
+export function monedasGanadas(hecho) {
+  const h = acotar(Math.floor(Number(hecho)) || 0, 0, TOTAL_NIVELES);
+  while (ACUM.length <= h) ACUM.push(ACUM[ACUM.length - 1] + monedasDe(configMapa(ACUM.length).minas));
+  return ACUM[h];
+}
+
+// ===== Estrellas por tiempo (solo adorno; 6 escalones) =====
+// Tiempo base = 3 s + 0.22 s por casilla + 0.55 s por mina. Escalón 1 = pasar el nivel; 2 = menos del doble del base; 3 = menos del base (doradas);
+// 4, 5 y 6 = menos del 75 %, 60 % y 45 % del base (moradas). Valores propuestos: ajustar el 3, el 0.22 y el 0.55 según cómo se sienta al jugar.
+const BASE_SEG = 3, SEG_CASILLA = 0.22, SEG_MINA = 0.55;
+// Devuelve [límite del escalón 1 (sin límite), límite 2, … límite 6] en segundos enteros; se pide «menos de».
+export function limitesEstrellas(c) {
+  const base = BASE_SEG + SEG_CASILLA * c.cols * c.filas + SEG_MINA * c.minas;
+  return [Infinity, 2 * base, base, 0.75 * base, 0.6 * base, 0.45 * base].map((x) => (x === Infinity ? x : Math.round(x)));
+}
+// Escalón (1 a 6) que da pasar el tablero c en seg segundos
+export function escalonPorTiempo(c, seg) {
+  const l = limitesEstrellas(c);
+  let t = 1;
+  for (let i = 1; i < l.length; i++) if (seg < l[i]) t = i + 1;
+  return t;
 }
 
 // ===== Modo libre: 10 tamaños × 5 dificultades =====
