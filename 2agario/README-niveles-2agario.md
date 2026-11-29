@@ -1,17 +1,21 @@
 # Agario: niveles, tipos de partida y bots con personalidad (29 nov 2026)
 
-## Qué cambió
-- **3 tipos de nivel** (`niveles-2agario.js`, 3 900 niveles con semilla): **masa** (llega a una masa), **tiempo** (sobrevive N segundos mientras te acosan: 😠 te siguen · 🤬 te persiguen mucho · 👿 te cazan sin parar) y **buscar** (encuentra y cómete a un bot con nombre que huye de ti; tras 75 s el minimapa lo señala).
-- **Reparto:** México (niveles 1-20) solo masa y Fácil · etapa 2: 16 masa + 4 tiempo · etapa 3: 14 + 4 + 2 buscar · desde la etapa 4: 12 + 5 + 3. El 1.er nivel de cada país es de masa. Dificultad por tramos de 100 niveles, 50/40/10 % → 25/40/35 % (sección 8).
-- **Temas por país** (`TEMAS`): Clásico · Pocas bolas azules · Lluvia de bolas azules · Sin portales (`cfg.orbes`, `cfg.portales`).
-- **Modo libre** con selector de tipo: ♾️ Masa · ⏱️ Sobrevivir · 🔎 Buscar. Récords nuevos en el progreso: `tiempo` {dif: segundos, gana el mayor} y `buscar` {dif: segundos, gana el menor}.
-- **Bots con personalidad** (se sortea al aparecer y cada vez que reaparecen; `darRasgos`): 🕵️ acosador (sigue a alguien 12-30 s sin querer comérselo) · 🐇 elusivo (huye de todo lo parecido a él, no persigue) · 🎲 impulsivo (se divide cada 8-22 s porque sí) · 🍽️ comilón (busca comida más lejos y casi no persigue). Probabilidades en las constantes `PROB_*` de `juego-2agario.js`.
-- `PUNTOS_LIBRE = false`: el Modo libre no da puntos de perfil (secciones 7.2 y 11). Cada nivel da 1 punto del portal, solo la primera vez.
-- `compartido/almacen.js`: se agregó `agario_progreso` a `CLAVES_EXTRA` (no terminaba en `_vN` y no entraba en la copia de seguridad).
-- `verificar-2agario.mjs`: `revisar` (por defecto), `calibrar` y `acoso`.
+## Qué cambió (en `juego-2agario.js`, `verificar-2agario.mjs` e `index-2agario.html`)
+- **Los 3 900 niveles ya se juegan.** Tocar un nivel del mapa arma la partida según su tipo (`cfgDeNivel`): 🎯 **masa** (llega a la meta), ⏱️ **tiempo** (sobrevive N segundos con bots que te acosan: 😠 te siguen · 🤬 te persiguen mucho · 👿 te cazan sin parar) y 🔎 **buscar** (cómete a un bot con nombre propio que huye de ti). Las bolas azules y los portales salen de `TEMAS` (por país).
+- Al cumplir la meta se llama a `terminarNivel(i, escalonDe(...))` (guarda nivel, estrellas y monedas y celebra). Al morir sale «Te comieron» con **Reintentar** y **Mapa**.
+- **Cuadros de arriba:** masa → Masa · Tiempo · Meta · tiempo → Masa · Faltan · Meta · buscar → Busca a (nombre) · Tiempo · Pista (cuenta atrás de 75 s; luego «🔎 Sí»). En el Modo libre el tercer cuadro es el Récord.
+- **Bot buscado:** es el bot 0 de la partida; su nombre sale de `NOMBRES_BUSCADOS` (con `obj` del nivel). Mantiene siempre su masa (`masaObj`; no come puntitos ni decae), no se divide y no tiene rasgos. Huye de ti en cuanto pesas más del 45 % de su masa y te ve venir desde 1.4× más lejos. Se reconoce por un aro dorado que gira; a los 75 s (`BUSCAR_PISTA`) el minimapa lo muestra con un punto rojo que late.
+- **Modo libre con selector de tipo:** ♾️ Masa (5 dificultades) · ⏱️ Sobrevivir (3 acosos) · 🔎 Buscar (3 dificultades). Récords nuevos en el progreso: `tiempo` {acoso: segundos, gana el mayor} y `buscar` {dificultad: segundos, gana el menor}; la nube los une así. `agario_libre_v1` ahora es `{ tipo, dt: { masa, tiempo, buscar } }` y se sigue leyendo el formato viejo `{ d }`.
+- **Bots con personalidad** (`darRasgos`: se sortea al aparecer y cada vez que reaparecen; el resto son bots normales): 🕵️ acosador 12 % (sigue a alguien —a ti o a otro— de cerca 12-30 s sin comérselo) · 🐇 elusivo 12 % (huye de todo lo que pese más del 70 % que él y no persigue) · 🎲 impulsivo 15 % (se divide cada 8-22 s porque sí) · 🍽️ comilón 12 % (busca comida a 2.2× de distancia y persigue con la cuarta parte de ganas). Todo en las constantes `PROB_*`, `ACOSO_*`, `IMPULSO_CADA`, `UMBRAL_ELUSIVO`, `ALCANCE_COMILON` y `GANAS_COMILON`.
+- **Acoso en los niveles de tiempo:** `cfg.alcance` (te ven y te persiguen desde más lejos) y `cfg.insiste` (tardan más en rendirse) afectan solo a lo que hacen contigo.
+- `PUNTOS_LIBRE = false` (el Modo libre no da puntos de perfil); cada nivel da 1 punto del portal, solo la primera vez. `compartido/almacen.js` ya incluye `agario_progreso`.
+- `sw-2agario.js`: sin archivos nuevos, no hace falta subir `VERSION`.
+
+## Cómo comprobarlo (solo consola, desde la raíz del repo)
+- `node 2agario/verificar-2agario.mjs` (o `revisar`): niveles (tipos por país, primer nivel de masa, México fácil, techos, estrellas), partidas cortas de las 5 dificultades de masa + 3 acosos + 3 de buscar, reparto de rasgos, cada rasgo por separado, bot buscado (nombre, masa fija, sin rasgos) y que se gana un nivel de masa y uno de tiempo. Hoy: **«Todo cumple»**.
+- `node 2agario/verificar-2agario.mjs acoso 8 200` y `... buscar 8 300`: miden con el jugador automático. Resultado de hoy: acoso → mediana 200 s con 😠, 173 s con 🤬 y 74 s con 👿 (6 vidas, tope 200 s). Buscar (jugador que va directo al buscado en cuanto es 30 % más grande) → lo encontró 4/8 en Fácil (mediana 152 s), 2/8 en Normal (231 s) y 0/8 en Difícil, donde hace falta pesar más de 312 y el buscado casi corre como tú.
 
 ## Falta
-- **Metas provisionales.** `TECHO_MASA` y las metas de masa salen de pocas partidas del jugador automático (que no se divide ni usa portales). `TECHO_TIEMPO` se midió con 8 vidas por nivel de acoso. Afinar con `node 2agario/verificar-2agario.mjs calibrar 40 1 2 3` y `... acoso 20 300`, y probar con gente, antes de publicar los niveles (después ya no se cambian).
-- Estrellas (`escalonDe`) y monedas (15 a 40) son provisionales.
-- Sin probar en navegador ni celular: pantalla del Modo libre (3 filas), cuadros «Faltan» / «Busca a», pantalla de fin con «Reintentar» y «Mapa».
-- `sw-2agario.js`: sin archivos nuevos, no hace falta subir `VERSION`.
+- **Sin probar en navegador ni celular:** pantalla del Modo libre (3 filas de botones), cuadros «Faltan» / «Busca a» / «Pista», aro dorado y punto del minimapa, pantalla de fin con Reintentar y Mapa, y los nuevos botones con sus iconos en el mapa (🎯 ⏱️ 🔎 debajo del número).
+- **Metas provisionales** (`TECHO_MASA`, `TECHO_TIEMPO`, metas de masa y de tiempo, `escalonDe`, `monedasDe`): el jugador automático es un piso. Hay que jugar con gente y afinar **antes de publicar**; después ya no se cambian. Conviene revisar sobre todo el buscar Difícil (puede ser casi imposible) y 👿 (mediana de 74 s con el jugador automático).
+- Sin avisos en pantalla del rasgo de cada bot (no se dibuja nada): si se quiere ver quién es acosador, elusivo, etc., hay que agregarlo.

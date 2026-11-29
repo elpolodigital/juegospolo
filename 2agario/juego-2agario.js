@@ -1,6 +1,6 @@
 // Ruta: 2agario/juego-2agario.js
 // «Agario»: tú y un montón de bots en un mapa enorme. Come puntitos y células más pequeñas para crecer; si te toca una mucho más grande, te come.
-// Se puede instalar SOLO este juego (sw-2agario.js + manifest-2agario.webmanifest, ⚙️ Ajustes). Inicio con mapa (ESTANDARES-juegos.md, sección 13): al abrir se ve DIRECTO el mapa del país del jugador (México si es nuevo) con ▶ Jugar en el centro y 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info arriba; no hay pantalla de inicio (13.2). 195 países × 20 niveles (los niveles todavía no están creados: 🚧).
+// Se puede instalar SOLO este juego (sw-2agario.js + manifest-2agario.webmanifest, ⚙️ Ajustes). Inicio con mapa (ESTANDARES-juegos.md, sección 13): al abrir se ve DIRECTO el mapa del país del jugador (México si es nuevo) con ▶ Jugar en el centro y 🌍 Mapa · 🗂️ Niveles · ♾️ Modo libre · ℹ️ Info arriba; no hay pantalla de inicio (13.2). 195 países × 20 niveles (3 900, de 3 tipos: 🎯 masa · ⏱️ sobrevivir · 🔎 buscar a un bot; niveles-2agario.js).
 // Los ajustes del juego están aquí arriba; el código del inicio, el mapa, la pausa y Ajustes está al final del archivo.
 
 const ID = "agario";   // id del juego: lo usan el progreso, la nube y los puntos del portal (NO lo cambies: se perdería el avance de los jugadores)
@@ -37,6 +37,24 @@ const GANAS_JUGADOR = 0.5;       // ganas de perseguirte a TI (1 = igual que a c
 const MASA_MIN_DIVIDIR_BOT = 50; // masa mínima de un bot para dividirse
 const TIEMPO_FUSION_BOT = 9;     // segundos para que un bot vuelva a juntar sus pedazos
 
+// --- Personalidad de los bots (darRasgos): al aparecer, y cada vez que reaparecen, cada bot sortea UN rasgo (o ninguno = bot normal) ---
+const PROB_ACOSADOR = 0.12;      // 🕵️ sigue a alguien (a ti o a otro) de cerca 12-30 s sin querer comérselo
+const PROB_ELUSIVO = 0.12;       // 🐇 huye de todo lo parecido a él en tamaño y no persigue a nadie
+const PROB_IMPULSIVO = 0.15;     // 🎲 se divide cada 8-22 s porque sí
+const PROB_COMILON = 0.12;       // 🍽️ busca comida más lejos y casi no persigue
+const RASGOS = [["acosador", PROB_ACOSADOR], ["elusivo", PROB_ELUSIVO], ["impulsivo", PROB_IMPULSIVO], ["comilon", PROB_COMILON]];   // lo que sobra hasta 1 = bot normal
+const ACOSO_DURA = [12, 30];     // segundos que el acosador sigue a la misma célula
+const ACOSO_PAUSA = [8, 20];     // segundos que descansa antes de elegir a otra
+const IMPULSO_CADA = [8, 22];    // cada cuántos segundos se divide un bot impulsivo
+const UMBRAL_ELUSIVO = 0.7;      // el elusivo huye de células con más de esta fracción de su masa
+const ALCANCE_COMILON = 2.2;     // el comilón busca comida a esta distancia (×)
+const GANAS_COMILON = 0.25;      // y persigue con esta fracción de las ganas normales
+
+// --- Partidas de «buscar a un bot» ---
+const BUSCAR_PISTA = 75;         // segundos tras los cuales el minimapa señala al bot buscado
+const NOMBRES_BUSCADOS = ["Xolotl", "Tizoc", "Citlali", "Ixchel", "Itzel", "Yoltzin", "Nahual", "Alebrije", "Cempasúchil", "Huitzilin",
+  "Quetzalli", "Tláloc", "Mictlán", "Coatlicue", "Ocelote", "Zacatuche", "Teporingo", "Chapulín", "Ahuizote", "Cuitláhuac"];
+
 // --- Bolas azules brillantes (sueltan puntitos al tocarlas) ---
 const NUM_ORBES = 14;            // cuántas hay en el mapa a la vez
 const PUNTOS_ORBE = 200;         // puntitos que sueltan (cada uno da MASA_COMIDA de masa)
@@ -68,11 +86,11 @@ import { crearEtapas } from "../compartido/etapas-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";
 import { crearMenuPausa } from "../compartido/menu-pausa.js";
 import { crearCelebracion } from "../compartido/celebracion-estrellas.js";
-import { NIVELES, POR_ETAPA, monedasDe } from "./niveles-2agario.js";
+import { NIVELES, POR_ETAPA, monedasDe, ACOSO, BUSQUEDA, TEMAS, DIF_MASA, escalonDe, abrev } from "./niveles-2agario.js";
 
 const MOSTRAR_BORRAR_HISTORIAL = false;   // BOTÓN DE PRUEBAS en ⚙️ Ajustes («Borrar todo el historial y reiniciar»). Ponlo en true solo mientras pruebas; debe quedar en false al publicar (13.8)
 const CELEBRAR = true;                   // true = al pasar un nivel salen las estrellas y las monedas viajan al chip (13.5). false = solo se abre el mapa
-const PROBAR_NIVELES = false;            // BOTÓN DE PRUEBAS: mientras los niveles no existan, tocar un nivel del mapa lo da por pasado con 1 a 6 estrellas al azar, para ver la celebración. Debe quedar en false al publicar
+const PROBAR_NIVELES = false;            // BOTÓN DE PRUEBAS: true = tocar un nivel del mapa lo da por pasado con 1 a 6 estrellas al azar, para ver la celebración sin jugarlo. Debe quedar en false al publicar
 const PUNTOS_LIBRE = false;               // false = el Modo libre NO da puntos de perfil (estándar 7.2 y 11: Agario ya está en la zona «Juegos»; el punto del portal lo da solo pasar un nivel por primera vez, sección 12). true = regla antigua (1 punto por cada 10 de masa máxima)
 let reiniciando = false;                  // true mientras se borra el historial: la sincronización con la nube no vuelve a traer lo borrado
 let enviadosPerfil = 0;
@@ -88,12 +106,21 @@ const DIFICULTADES = [
   { emoji: "😡", nombre: "Difícil", bots: 55, ganas: 0.8, vel: 1, nota: "Más bots, te persiguen más y corren igual que tú." },
   { emoji: "😈", nombre: "Demoníaco", bots: 70, ganas: 1, vel: 1.05, nota: "70 bots que te cazan y son más rápidos que tú." },
 ];
+const LISTAS = { masa: DIFICULTADES, tiempo: ACOSO, buscar: BUSQUEDA };   // dificultades de cada TIPO de partida (masa: 5 · tiempo y buscar: 3)
+const TIPOS = [
+  { id: "masa", emoji: "♾️", nombre: "Masa", titulo: "Dificultad" },
+  { id: "tiempo", emoji: "⏱️", nombre: "Sobrevivir", titulo: "Qué tanto te acosan" },
+  { id: "buscar", emoji: "🔎", nombre: "Buscar", titulo: "Dificultad del bot buscado" },
+];
+const ICONO_TIPO = { masa: "🎯", tiempo: "⏱️", buscar: "🔎" };
 let cfg = DIFICULTADES[2];               // la dificultad de la partida en curso
-let libreDif = 2;                        // la elegida en la pantalla del Modo libre
-let difJugada = 2, recordIni = 0;        // dificultad de la partida en curso y récord que tenía al empezar
+let libreTipo = "masa";                  // el tipo elegido en la pantalla del Modo libre
+const libreIdx = { masa: 2, tiempo: 0, buscar: 0 };   // la dificultad elegida para cada tipo
+let tipoJ = "masa", difJugada = 2, recordIni = 0;     // tipo y dificultad de la partida en curso y récord que tenía al empezar
+let nivelActual = -1, metaJ = 0, hallado = false, buscado = null;   // nivel que se juega (-1 = Modo libre), su meta, ¿ya te comiste al buscado? y el bot buscado
 
 // ---------- Estado de pantallas ----------
-let modo = "libre";                      // "libre" (partida sin fin) | "nivel" (niveles del mapa; todavía no hay)
+let modo = "libre";                      // "libre" (partida sin meta; 3 tipos) | "nivel" (niveles del mapa; su tipo sale de niveles-2agario.js)
 let pantalla = "pantalla-niveles";        // "pantalla-libre" | "pantalla-niveles" (el mapa: es lo primero que se ve) | "juego"
 let pausado = false;
 
@@ -111,7 +138,8 @@ window.addEventListener("resize", ajustar);
 ajustar();
 
 // ---------- Progreso (local primero; se sincroniza con la cuenta de Google si hay internet y sesión) ----------
-// { v: 1, hechos: NÚMERO = nivel más alto pasado (0 = ninguno; los niveles se abren en orden), est: { "<nivel>": mejor escalón 1-6 (1-3 doradas, 4-6 moradas) }, libre: { "<dificultad 0-4>": masa máxima } }
+// { v: 1, hechos: NÚMERO = nivel más alto pasado (0 = ninguno; los niveles se abren en orden), est: { "<nivel>": mejor escalón 1-6 (1-3 doradas, 4-6 moradas) },
+//   libre: { "<dificultad 0-4>": masa máxima }, tiempo: { "<acoso 0-2>": segundos que sobreviviste (gana el MAYOR) }, buscar: { "<dificultad 0-2>": segundos que tardaste (gana el MENOR) } }
 // El récord de antes (clave «agario_record», un solo número) pasa a «Normal» (2), que era la dificultad que ya jugaban; también se lee así de la nube.
 const VERSION_PROG = 1;
 const CLAVE = ID + "_progreso";
@@ -120,11 +148,17 @@ function limpiar(p) {
   if (!p || typeof p !== "object") return null;
   const libre = {};
   for (let d = 0; d < DIFICULTADES.length; d++) { const m = Math.round(Number(p.libre && p.libre[d])); if (m > 0) libre[d] = m; }
+  const tiempo = {}, buscar = {};
+  for (let d = 0; d < 3; d++) {
+    const a = Math.round(Number(p.tiempo && p.tiempo[d])), b = Math.round(Number(p.buscar && p.buscar[d]));
+    if (a > 0) tiempo[d] = a;
+    if (b > 0) buscar[d] = b;
+  }
   const est = {};
   if (p.est && typeof p.est === "object") for (const k in p.est) { const n = Math.floor(Number(k)), e = Math.floor(Number(p.est[k])); if (n >= 1 && n <= TOTAL && e >= 1) est[n] = Math.min(6, e); }
-  return { v: VERSION_PROG, hechos: Math.max(0, Math.min(TOTAL, Math.floor(Number(p.hechos)) || 0)), est, libre };
+  return { v: VERSION_PROG, hechos: Math.max(0, Math.min(TOTAL, Math.floor(Number(p.hechos)) || 0)), est, libre, tiempo, buscar };
 }
-let prog = { v: VERSION_PROG, hechos: 0, est: {}, libre: {} }, nube = null;
+let prog = { v: VERSION_PROG, hechos: 0, est: {}, libre: {}, tiempo: {}, buscar: {} }, nube = null;
 try { prog = limpiar(JSON.parse(localStorage.getItem(CLAVE))) || prog; } catch (e) {}
 try {
   const viejo = Math.round(Number(localStorage.getItem("agario_record")) || 0);
@@ -138,13 +172,28 @@ function guardarProg() {
 }
 const hechoMax = () => prog.hechos;       // nivel más alto terminado (0 = ninguno)
 
-// Modo libre: última dificultad elegida (clave terminada en _v1 para que entre en la copia de seguridad de compartido/almacen.js)
+// Modo libre: último tipo y dificultades elegidas (clave terminada en _v1 para que entre en la copia de seguridad de compartido/almacen.js)
+// { tipo, dt: { masa, tiempo, buscar } }. La versión anterior guardaba solo { d } (la dificultad de masa): se sigue leyendo.
 const CLAVE_LIBRE = "agario_libre_v1";
-try { const g = JSON.parse(localStorage.getItem(CLAVE_LIBRE)); if (g && DIFICULTADES[g.d]) libreDif = g.d; } catch (e) {}
-const guardarLibre = () => { try { localStorage.setItem(CLAVE_LIBRE, JSON.stringify({ d: libreDif })); } catch (e) {} };
+try {
+  const g = JSON.parse(localStorage.getItem(CLAVE_LIBRE));
+  if (g) {
+    if (g.tipo in LISTAS) libreTipo = g.tipo;
+    const dt = g.dt || { masa: g.d };
+    for (const k in LISTAS) if (LISTAS[k][dt[k]]) libreIdx[k] = dt[k];
+  }
+} catch (e) {}
+const guardarLibre = () => { try { localStorage.setItem(CLAVE_LIBRE, JSON.stringify({ tipo: libreTipo, dt: libreIdx })); } catch (e) {} };
 
-// Récord de la dificultad de la partida (cuadro «Récord» de arriba)
-const pintarRecord = () => { const r = prog.libre[difJugada] || 0; $("record").textContent = r > 0 ? String(r) : "–"; };
+// Récords del Modo libre: masa (mayor) · tiempo sobrevivido (mayor) · tiempo en encontrar al bot (menor)
+const recordDe = (tipo, d) => (tipo === "masa" ? prog.libre : tipo === "tiempo" ? prog.tiempo : prog.buscar)[d] || 0;
+const mmssEnt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s) % 60).padStart(2, "0");
+// Cuadro «Récord» de arriba (en los niveles ese cuadro muestra la meta o la pista y lo pinta pintarEtiquetas / pintarDatos)
+const pintarRecord = () => {
+  if (modo === "nivel") return;
+  const r = recordDe(tipoJ, difJugada);
+  $("record").textContent = r > 0 ? (tipoJ === "masa" ? String(r) : mmssEnt(r)) : "–";
+};
 
 // ---------- Estado ----------
 const radio = (m) => 4 * Math.sqrt(m);
@@ -245,59 +294,106 @@ function nuevoBot(i) {
     celda: null, reaparece: Math.random() * 2, prox: 0, dx: 0, dy: 0,
     agresivo: 0.4 + Math.random() * 0.6, vaga: { x: MUNDO / 2, y: MUNDO / 2, hasta: 0 },
     caza: null, noCaza: Math.random() * 3, divListo: 0, dividido: false,
+    rasgo: null, acoso: null, noAcoso: 0, proxImpulso: 0, buscado: false,
   };
+}
+// Sortea el rasgo de un bot (se llama al aparecer y cada vez que reaparece). El bot buscado no tiene rasgos: lo suyo es huir.
+function darRasgos(b) {
+  b.rasgo = null; b.acoso = null; b.noAcoso = t + azar(3, 15);
+  if (b.buscado) return;
+  const r = Math.random();
+  let acum = 0;
+  for (const [nombre, p] of RASGOS) { acum += p; if (r < acum) { b.rasgo = nombre; break; } }
+  if (b.rasgo === "impulsivo") b.proxImpulso = t + azar(IMPULSO_CADA[0], IMPULSO_CADA[1]);
 }
 function aparecerBot(b) {
   const p = puntoLibre();
-  const m = MASA_INICIAL + Math.pow(Math.random(), 3) * 300;   // la mayoría empieza chica; algunos ya vienen grandes
+  const m = b.buscado ? (cfg.masaObj || 150) : MASA_INICIAL + Math.pow(Math.random(), 3) * 300;   // la mayoría empieza chica; algunos ya vienen grandes (el buscado, siempre de su masa)
   b.celda = celda(b, p.x, p.y, m);
-  b.caza = null; b.dividido = false; b.noCaza = t + 1 + Math.random() * 3; b.divListo = t + 2;
+  b.caza = null; b.dividido = false; b.noCaza = t + 1 + Math.random() * 3; b.divListo = b.buscado ? Infinity : t + 2;
+  darRasgos(b);
   const a = Math.random() * Math.PI * 2;
   b.dx = Math.cos(a); b.dy = Math.sin(a);
 }
 
-// «Cerebro» del bot: huye de las más grandes, persigue a las más chicas y si no, busca comida
+// «Cerebro» del bot: huye de las más grandes, persigue a las más chicas y si no, busca comida. Según su rasgo (darRasgos) cambia:
+//   acosador sigue a alguien de cerca un rato largo sin comérselo · elusivo huye de todo lo parecido y no persigue · impulsivo se divide porque sí · comilón busca comida lejos
+// Y en las partidas de acoso (cfg.alcance, cfg.insiste) los bots te ven de más lejos y no se rinden tan pronto. El bot buscado (b.buscado) solo huye de ti.
 function pensar(b) {
-  const c = b.celda;
+  const c = b.celda, rasgo = b.rasgo;
   const alcance = 300 + c.r * 7;
   const radioCaza = alcance * ALCANCE_CAZA;         // solo empieza a perseguir lo que está cerca
   const puedeDividir = !b.dividido && t >= b.divListo && c.m >= MASA_MIN_DIVIDIR_BOT;
+  const umbral = rasgo === "elusivo" ? UMBRAL_ELUSIVO : FACTOR_COMER * 0.95;   // a partir de cuánta masa ajena se siente en peligro
+  const persigue = rasgo !== "elusivo" && !b.buscado;
   let fx = 0, fy = 0, amenaza = 0, presa = null, dp = Infinity, golpe = null, dg = Infinity;
   for (const o of cuerpos) {
     if (o === c || o.muerto || o.dueno === b) continue;
     const dx = o.x - c.x, dy = o.y - c.y;
     const d = Math.hypot(dx, dy) || 1;
-    if (d > alcance + o.r) continue;
-    if (o.m > c.m * FACTOR_COMER * 0.95) {          // peligro
+    const esJ = o.dueno === jug;
+    const mult = esJ ? (cfg.alcance || 1) : 1;                   // partidas de acoso: te ven (y te persiguen) desde más lejos
+    const rango = alcance * (b.buscado && esJ ? 1.4 : 1);        // el buscado te ve venir desde más lejos
+    if (d > Math.max(rango, alcance * mult * ALCANCE_CAZA) + o.r) continue;
+    const peligro = b.buscado && esJ ? o.m > c.m * 0.45 : o.m > c.m * umbral;
+    if (peligro) {
       const hueco = d - o.r - c.r;
-      const w = Math.max(0, 1 - hueco / (alcance * 0.8));
+      const w = Math.max(0, 1 - hueco / (rango * 0.8));
       if (w > 0) { fx -= (dx / d) * w; fy -= (dy / d) * w; amenaza += w; }
-    } else if (c.m > o.m * FACTOR_COMER * 1.08 && d < dp && (d < radioCaza + o.r || (puedeDividir && o.m < c.m * 0.35 && d < alcanceGolpe(c) + 250))) { presa = o; dp = d; }   // las chicas que se pueden «lanzar» se vigilan desde un poco más lejos
-    if (puedeDividir && d < dg && o.m < c.m * 0.35 && puedeGolpear(c, o, d)) { golpe = o; dg = d; }
+    } else if (persigue && c.m > o.m * FACTOR_COMER * 1.08 && d < dp && (d < radioCaza * mult + o.r || (puedeDividir && o.m < c.m * 0.35 && d < alcanceGolpe(c) + 250))) { presa = o; dp = d; }   // las chicas que se pueden «lanzar» se vigilan desde un poco más lejos
+    if (persigue && puedeDividir && d < dg && o.m < c.m * 0.35 && puedeGolpear(c, o, d)) { golpe = o; dg = d; }
   }
   // Ataque oportunista: pasa una célula chica a tiro de «mitad lanzada» → se divide aunque no la estuviera persiguiendo
   if (golpe && amenaza <= 0.15) {
     if (Math.random() < 0.5 + 0.5 * b.agresivo) dividirBot(b, golpe);
     else b.divListo = t + 1.2;
+  } else if (rasgo === "impulsivo" && t >= b.proxImpulso) {   // impulsivo: se divide cada tanto porque sí, hacia donde iba
+    b.proxImpulso = t + azar(IMPULSO_CADA[0], IMPULSO_CADA[1]);
+    if (puedeDividir && amenaza <= 0.15) dividirBotDir(b, b.dx || Math.random() - 0.5, b.dy || Math.random() - 0.5);
+  }
+  // Acosador: elige a alguien cercano (a ti o a otro) y lo sigue de lejos mucho rato sin razón
+  let seguir = null;
+  if (rasgo === "acosador") {
+    let z = b.acoso;
+    if (z && (z.o.muerto || t > z.fin || Math.hypot(z.o.x - c.x, z.o.y - c.y) > alcance * 2.5)) { b.acoso = z = null; b.noAcoso = t + azar(ACOSO_PAUSA[0], ACOSO_PAUSA[1]); }
+    if (!z && t >= b.noAcoso) {
+      let mio = null, dm = Infinity, otro = null, dot = Infinity;
+      for (const o of cuerpos) {
+        if (o === c || o.muerto || o.dueno === b) continue;
+        const d = Math.hypot(o.x - c.x, o.y - c.y);
+        if (d > alcance * 1.6) continue;
+        if (o.dueno === jug) { if (d < dm) { dm = d; mio = o; } }
+        else if (d < dot) { dot = d; otro = o; }
+      }
+      const eleg = mio && (!otro || Math.random() < Math.min(0.9, 0.25 + 0.5 * (cfg.ganas || 0.5))) ? mio : otro;   // a ti según cuánto te persiguen en esta dificultad
+      if (eleg) b.acoso = z = { o: eleg, fin: t + azar(ACOSO_DURA[0], ACOSO_DURA[1]) };
+      else b.noAcoso = t + 2;
+    }
+    if (z) seguir = z.o;
   }
   // Persecución con memoria corta: persigue una presa unos segundos y luego se rinde y descansa (así no se aferra)
   let objetivo = null;
   const z = b.caza;
   if (z) {
+    const mz = z.o.dueno === jug ? (cfg.alcance || 1) : 1;
     const dz = z.o.muerto ? Infinity : Math.hypot(z.o.x - c.x, z.o.y - c.y);
     if (z.o.muerto) { b.caza = null; b.noCaza = t + azar(1, 2.5); }
-    else if (t > z.fin || dz > alcance * 0.85 + z.o.r || c.m <= z.o.m * FACTOR_COMER * 1.04) { b.caza = null; b.noCaza = t + azar(REPOSO_CAZA[0], REPOSO_CAZA[1]); }
+    else if (t > z.fin || dz > alcance * 0.85 * mz + z.o.r || c.m <= z.o.m * FACTOR_COMER * 1.04) { b.caza = null; b.noCaza = t + azar(REPOSO_CAZA[0], REPOSO_CAZA[1]); }
     else objetivo = z.o;
   } else if (presa && t >= b.noCaza) {
-    const ganas = b.agresivo * (presa.dueno === jug ? cfg.ganas : 1);
-    if (Math.random() < ganas) { b.caza = { o: presa, fin: t + azar(2.5, TIEMPO_CAZA_MAX) }; objetivo = presa; }
+    const ganas = b.agresivo * (presa.dueno === jug ? cfg.ganas : 1) * (rasgo === "comilon" ? GANAS_COMILON : 1);
+    if (Math.random() < ganas) { b.caza = { o: presa, fin: t + azar(2.5, TIEMPO_CAZA_MAX) * (presa.dueno === jug ? (cfg.insiste || 1) : 1) }; objetivo = presa; }
     else b.noCaza = t + azar(2, 4);
   }
   let vx = 0, vy = 0;
   if (amenaza > 0.15) { vx = fx; vy = fy; }
+  else if (seguir) {                                  // acosador: se acerca hasta quedar cerca (sin tocarlo) y ahí se queda pegado a su paso
+    const ex = seguir.x - c.x, ey = seguir.y - c.y, ed = Math.hypot(ex, ey) || 1;
+    if (ed > c.r + seguir.r + 70) { vx = ex; vy = ey; }
+  }
   else if (objetivo) { vx = objetivo.x - c.x; vy = objetivo.y - c.y; }
   else {
-    const p = comidaCerca(c, 500 + c.r * 2);
+    const p = comidaCerca(c, (500 + c.r * 2) * (rasgo === "comilon" ? ALCANCE_COMILON : 1));
     if (p) { vx = p.x - c.x; vy = p.y - c.y; }
     else {
       if (t > b.vaga.hasta || Math.hypot(b.vaga.x - c.x, b.vaga.y - c.y) < 80) {
@@ -329,9 +425,9 @@ function puedeGolpear(c, o, d) {
 }
 // Hasta dónde llega (desde su centro) la mitad que lanza un bot al dividirse
 const alcanceGolpe = (c) => radio(c.m / 2) + IMPULSO_DIVISION / 4 + 60;
-function dividirBot(b, o) {
-  const c = b.celda;
-  const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy) || 1;
+function dividirBot(b, o) { dividirBotDir(b, o.x - b.celda.x, o.y - b.celda.y); }
+function dividirBotDir(b, dx, dy) {                  // se divide lanzando la mitad hacia (dx, dy)
+  const c = b.celda, d = Math.hypot(dx, dy) || 1;
   c.m /= 2; c.r = radio(c.m);
   const n = celda(b, c.x, c.y, c.m);
   n.vx = (dx / d) * IMPULSO_DIVISION; n.vy = (dy / d) * IMPULSO_DIVISION;
@@ -534,16 +630,37 @@ function crearMundo() {
   cuerpos = [];
   crearComida();
   bots = Array.from({ length: cfg.bots }, (_, i) => nuevoBot(i));
+  buscado = null;
+  if (cfg.tipo === "buscar" && bots.length) {                          // partida de buscar: el bot 0 es el buscado, con nombre propio
+    buscado = bots[0]; buscado.buscado = true;
+    buscado.nombre = NOMBRES_BUSCADOS[(cfg.obj != null ? cfg.obj : Math.floor(Math.random() * 1000)) % NOMBRES_BUSCADOS.length];
+  }
   bots.forEach(aparecerBot);
   orbes = Array.from({ length: cfg.orbes != null ? cfg.orbes : NUM_ORBES }, () => nuevoOrbe());   // cfg.orbes / cfg.portales: opcionales, para las mecánicas de los niveles y la calibración
   portales = []; chispas = [];
 }
 
-let txMasa = "", txTiempo = "";
-function pintarDatos(total) {              // cuadros Masa y Tiempo: solo se escribe en el DOM cuando cambian
-  const a = String(Math.round(total)), s = Math.round(t - t0), b = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+let txMasa = "", txTiempo = "", tx3 = "";
+// Rótulos de los 3 cuadros de arriba según el tipo de partida (el HTML trae Masa · Tiempo · Récord)
+//   masa: Masa · Tiempo · Récord (en niveles: Meta) | tiempo: Masa · Tiempo · Récord (en niveles: Masa · Faltan · Meta) | buscar: Busca a · Tiempo · Récord (en niveles: Pista)
+function pintarEtiquetas() {
+  const nivel = modo === "nivel";
+  $("rot1").textContent = tipoJ === "buscar" ? "Busca a" : "Masa";
+  $("rot2").textContent = nivel && tipoJ === "tiempo" ? "Faltan" : "Tiempo";
+  $("rot3").textContent = nivel ? (tipoJ === "buscar" ? "Pista" : "Meta") : "Récord";
+  if (nivel && tipoJ === "masa") $("record").textContent = abrev(metaJ);
+  if (nivel && tipoJ === "tiempo") $("record").textContent = mmssEnt(metaJ);
+}
+function pintarDatos(total) {              // cuadros de arriba: solo se escribe en el DOM cuando cambian
+  const seg = t - t0;
+  const a = tipoJ === "buscar" ? (buscado ? buscado.nombre : "–") : String(Math.round(total));
+  const b = mmssEnt(modo === "nivel" && tipoJ === "tiempo" ? Math.max(0, Math.ceil(metaJ - seg)) : Math.floor(seg));
   if (a !== txMasa) { txMasa = a; $("masa").textContent = a; }
   if (b !== txTiempo) { txTiempo = b; $("tiempo").textContent = b; }
+  if (modo === "nivel" && tipoJ === "buscar") {          // «Pista»: cuenta atrás hasta que el minimapa señala al buscado
+    const falta = Math.ceil(BUSCAR_PISTA - seg), p = falta > 0 ? mmssEnt(falta) : "🔎 Sí";
+    if (p !== tx3) { tx3 = p; $("record").textContent = p; }
+  }
 }
 
 function iniciar() {
@@ -556,12 +673,12 @@ function iniciar() {
   celda(jug, p.x, p.y, MASA_INICIAL);
   cam.x = p.x; cam.y = p.y; cam.z = 0.6;
   estado = "jugando"; pausado = false; t0 = t; maxMasa = MASA_INICIAL; comidos = 0; enviadosPerfil = 0;
-  difJugada = libreDif; recordIni = prog.libre[difJugada] || 0;
+  recordIni = modo === "libre" ? recordDe(tipoJ, difJugada) : 0; hallado = false;
   tPortal = t + azar(6, 12); tExtras = 0;
-  txMasa = txTiempo = "";
+  txMasa = txTiempo = tx3 = "";
   $("fin").hidden = true;
   $("dividir").classList.add("activo");
-  pintarRecord(); pintarBotonMenu();
+  pintarEtiquetas(); pintarRecord(); pintarBotonMenu();
 }
 
 function enviarPerfil() {
@@ -574,18 +691,54 @@ function enviarPerfil() {
   return debe;
 }
 
+function mostrarFin(titulo, texto) {
+  $("finTitulo").textContent = titulo; $("finTexto").textContent = texto;
+  const nivel = modo === "nivel";                          // en los niveles: Reintentar y Mapa; en el Modo libre: Jugar otra vez y Cambiar dificultad
+  $("otra").innerHTML = '<span class="b-ico">🔄</span>&nbsp;' + (nivel ? "Reintentar" : "Jugar otra vez");
+  $("fin-cambiar").innerHTML = nivel ? '<span class="b-ico">🗺️</span>&nbsp;Mapa' : '<span class="b-ico">⚙️</span>&nbsp;Cambiar dificultad';
+  $("fin").hidden = false;
+  pintarBotonMenu();
+}
 function morir() {
   estado = "fin"; pausado = false;
   $("dividir").classList.remove("activo");
-  const pts = modo === "libre" && PUNTOS_LIBRE ? Math.max(0, Math.floor(maxMasa / PUNTOS_POR_MASA) - 1) : 0;
+  const pts = modo === "libre" && tipoJ === "masa" && PUNTOS_LIBRE ? Math.max(0, Math.floor(maxMasa / PUNTOS_POR_MASA) - 1) : 0;
   enviarPerfil();
   guardarProg();
-  const seg = Math.round(t - t0);
-  $("finTexto").textContent = "Masa máxima: " + Math.round(maxMasa) + " · Tiempo: " + Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0") +
-    " · Bots comidos: " + comidos + (pts ? " · +" + pts + " puntos para tu perfil (se envían cuando haya internet y hayas entrado con Google)" : "") +
-    (maxMasa > recordIni && maxMasa > MASA_INICIAL ? ". ¡Nuevo récord!" : ".");
-  $("fin").hidden = false;
-  pintarBotonMenu();
+  const seg = Math.round(t - t0), tm = mmssEnt(seg), masa = Math.round(maxMasa), nombreB = buscado ? buscado.nombre : "tu objetivo";
+  let txt;
+  if (modo === "nivel") {
+    txt = tipoJ === "masa" ? "Llegaste a " + masa + " de " + abrev(metaJ) + " de masa · Tiempo: " + tm + "."
+      : tipoJ === "tiempo" ? "Aguantaste " + tm + " de " + mmssEnt(metaJ) + " · Masa máxima: " + masa + "."
+      : "No alcanzaste a " + nombreB + " · Tiempo: " + tm + ".";
+  } else if (tipoJ === "masa") {
+    txt = "Masa máxima: " + masa + " · Tiempo: " + tm + " · Bots comidos: " + comidos +
+      (pts ? " · +" + pts + " puntos para tu perfil (se envían cuando haya internet y hayas entrado con Google)" : "") +
+      (maxMasa > recordIni && maxMasa > MASA_INICIAL ? ". ¡Nuevo récord!" : ".");
+  } else if (tipoJ === "tiempo") {
+    txt = "Sobreviviste " + tm + " · Masa máxima: " + masa + " · Bots comidos: " + comidos + (seg > recordIni && seg > 5 ? ". ¡Nuevo récord!" : ".");
+  } else txt = "Te comieron antes de encontrar a " + nombreB + " · Tiempo: " + tm + ".";
+  mostrarFin("Te comieron", txt);
+}
+// Modo libre, tipo «buscar»: te comiste al bot buscado
+function encontrado() {
+  estado = "fin"; pausado = false;
+  $("dividir").classList.remove("activo");
+  const seg = Math.max(1, Math.round(t - t0)), mejor = prog.buscar[difJugada] || 0, record = !mejor || seg < mejor;
+  if (record) prog.buscar[difJugada] = seg;
+  enviarPerfil(); guardarProg();
+  mostrarFin("¡Lo encontraste!", "Te comiste a " + (buscado ? buscado.nombre : "tu objetivo") + " en " + mmssEnt(seg) + (record ? ". ¡Nuevo récord!" : "."));
+}
+// Meta de la partida: niveles (masa llegada · tiempo aguantado · bot comido) y fin del Modo libre «buscar»
+function verificarMeta(total) {
+  const seg = t - t0;
+  if (modo === "nivel") {
+    const L = NIVELES[nivelActual];
+    if (!L) return;
+    if (tipoJ === "masa" && maxMasa >= metaJ) terminarNivel(nivelActual, escalonDe(L, { seg }));
+    else if (tipoJ === "tiempo" && seg >= metaJ) terminarNivel(nivelActual, escalonDe(L, { masa: total }));
+    else if (tipoJ === "buscar" && hallado) terminarNivel(nivelActual, escalonDe(L, { seg }));
+  } else if (tipoJ === "buscar" && hallado) encontrado();
 }
 // Dejar la partida (por ☰, «Salir…» o cualquier cambio de pantalla): se anotan los puntos y el récord y se quita el mundo
 function abandonar() {
@@ -640,7 +793,7 @@ function actualizar(dt) {
     let dx, dy, esc;
     if (c.dueno === jug) { dx = el ? ent.x / el : 0; dy = el ? ent.y / el : 0; esc = Math.min(1, el); }
     else {
-      dx = c.dueno.dx; dy = c.dueno.dy; esc = cfg.vel;
+      dx = c.dueno.dx; dy = c.dueno.dy; esc = c.dueno.buscado ? cfg.fuga : cfg.vel;
       const mp = c.dueno.celda;
       if (mp && c !== mp && c.fusion <= 0) {                // pedazo suelto de un bot: vuelve con el principal
         const ex = mp.x - c.x, ey = mp.y - c.y, l = Math.hypot(ex, ey) || 1;
@@ -654,7 +807,7 @@ function actualizar(dt) {
     c.x = Math.max(0, Math.min(MUNDO, c.x));
     c.y = Math.max(0, Math.min(MUNDO, c.y));
     if (c.fusion > 0) c.fusion -= dt;
-    if (c.m > 40) c.m -= c.m * PERDIDA_MASA * dt;
+    if (c.m > 40 && !c.dueno.buscado) c.m -= c.m * PERDIDA_MASA * dt;   // el bot buscado mantiene su masa
   }
 
   // Tus pedazos (y los de los bots que se dividieron): se empujan entre sí y, pasado el tiempo, se juntan
@@ -668,7 +821,7 @@ function actualizar(dt) {
   }
 
   // Comer puntitos
-  for (const c of cuerpos) if (!c.muerto) comerComida(c);
+  for (const c of cuerpos) if (!c.muerto && !c.dueno.buscado) comerComida(c);   // el buscado no come puntitos: así su masa no cambia
 
   // Comer células
   for (let i = 0; i < cuerpos.length; i++) for (let j = i + 1; j < cuerpos.length; j++) {
@@ -680,6 +833,8 @@ function actualizar(dt) {
       g.m += p.m; g.r = radio(g.m); p.muerto = true;
       perdioCelda(p);
       if (g.dueno === jug && p.dueno.tipo === "bot") comidos++;
+      if (g.dueno === jug && p.dueno.buscado) hallado = true;
+      if (g.dueno.buscado && g.m > (cfg.masaObj || 150) * 1.5) { g.m = (cfg.masaObj || 150) * 1.5; g.r = radio(g.m); }   // si el buscado se come a otro bot, no crece sin límite
     }
   }
   cuerpos = cuerpos.filter((c) => !c.muerto);
@@ -689,11 +844,16 @@ function actualizar(dt) {
   if (estado === "jugando") {
     const total = jugCeldas.reduce((s, c) => s + c.m, 0);
     if (total > maxMasa) maxMasa = total;
-    const rec = Math.round(maxMasa);
-    if (rec > (prog.libre[difJugada] || 0)) { prog.libre[difJugada] = rec; sucio = true; pintarRecord(); }   // récord de esta dificultad
+    if (modo === "libre" && tipoJ === "masa") {
+      const rec = Math.round(maxMasa);
+      if (rec > (prog.libre[difJugada] || 0)) { prog.libre[difJugada] = rec; sucio = true; pintarRecord(); }   // récord de esta dificultad
+    } else if (modo === "libre" && tipoJ === "tiempo") {
+      const rec = Math.floor(t - t0);
+      if (rec > (prog.tiempo[difJugada] || 0)) { prog.tiempo[difJugada] = rec; sucio = true; pintarRecord(); }   // el récord de «buscar» se anota al encontrarlo
+    }
     if (sucio && t >= tGuardar) { tGuardar = t + 2; guardarProg(); }
     if (!jugCeldas.length) morir();
-    else pintarDatos(total);
+    else { pintarDatos(total); verificarMeta(total); }
   }
 
   actualizarExtras(dt);
@@ -833,6 +993,15 @@ function dibujar() {
     }
   }
 
+  // Bot buscado: aro dorado discontinuo y que gira, para reconocerlo cuando lo tienes a la vista
+  if (buscado && buscado.celda && !buscado.celda.muerto && enVista(buscado.celda.x, buscado.celda.y, buscado.celda.r + 40)) {
+    const c = buscado.celda;
+    ctx.save();
+    ctx.strokeStyle = "#ffe066"; ctx.lineWidth = Math.max(4, 5 / z); ctx.setLineDash([16, 12]); ctx.lineDashOffset = -t * 30;
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r + 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
   // Capa de pantalla
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Tabla de posiciones
@@ -861,6 +1030,11 @@ function dibujar() {
     for (const o of orbes) if (o.activo) { ctx.beginPath(); ctx.arc(mx + o.x * k, my + o.y * k, 2, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = "#c58bff";
     for (const p of portales) { ctx.beginPath(); ctx.arc(mx + p.x * k, my + p.y * k, 3.5, 0, Math.PI * 2); ctx.fill(); }
+    if (buscado && buscado.celda && (t - t0) >= BUSCAR_PISTA) {                 // la pista: tras BUSCAR_PISTA segundos el buscado se ve en el minimapa
+      const pulso = 3.5 + 1.5 * Math.sin(t * 6);
+      ctx.fillStyle = "#ff5c5c"; ctx.beginPath(); ctx.arc(mx + buscado.celda.x * k, my + buscado.celda.y * k, pulso, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
+    }
   }
 
   // Joystick táctil
@@ -893,7 +1067,7 @@ function aviso(texto) {
   clearTimeout(avisoT); avisoT = setTimeout(() => { a.hidden = true; }, 2600);
 }
 
-// ----- Monedas (chip dorado, sección 3): las dan los niveles, solo la primera vez. Aún no hay niveles, así que valen 0 -----
+// ----- Monedas (chip dorado, sección 3): las dan los niveles, solo la primera vez (monedasDe, provisional) -----
 const fmtNum = (x) => Number(x).toLocaleString("es-MX");
 function totalMonedas() { let s = 0; for (let i = 0; i < prog.hechos; i++) s += monedasDe(i); return s; }
 function pintarMonedas(valor) {                              // sin valor (o null) = el saldo real; la celebración pasa números para subirlo de 1 en 1
@@ -925,7 +1099,8 @@ const mapa = montarMapa({
   infoNivel: (n) => {
     const e = prog.est[n] || 0;
     if (e) return { sub: "", aria: e + (e === 1 ? " estrella" : " estrellas"), estrellasHtml: estrellasHtml(e) };   // nivel pasado: sus estrellas
-    return NIVELES[n - 1] ? { sub: "", aria: "" } : { sub: "🚧", aria: "todavía no está creado" };               // 🚧 mientras el nivel no exista
+    const L = NIVELES[n - 1];
+    return L ? { sub: ICONO_TIPO[L.tipo], aria: L.tipo === "masa" ? "llega a la masa" : L.tipo === "tiempo" ? "sobrevive" : "busca al bot" } : { sub: "🚧", aria: "todavía no está creado" };   // 🎯 masa · ⏱️ tiempo · 🔎 buscar
   },
 });
 // Estrellitas de un escalón (1-6): 1 a 3 doradas; 4 a 6 = las tres, con 1 a 3 moradas que reemplazan a las doradas
@@ -967,36 +1142,67 @@ function mostrar(nombre) {
   if (nombre === "pantalla-libre") pintarLibre();
 }
 
-// ----- Modo libre (13.7): Dificultad (5 emojis), nombre y ▶ Jugar -----
+// ----- Modo libre (13.7): Tipo de partida (3), Dificultad (5 emojis en masa, 3 en los otros), nombre y ▶ Jugar -----
 function pintarLibre() {
+  const tf = $("tipo-fila");
+  tf.replaceChildren();
+  for (const tp of TIPOS) {
+    const on = tp.id === libreTipo, b = document.createElement("button");
+    b.type = "button";
+    b.className = "b3d txt " + (on ? "b-oro on" : "b-cielo");
+    b.innerHTML = '<span class="b-ico">' + tp.emoji + "</span>&nbsp;" + tp.nombre;
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => { libreTipo = tp.id; guardarLibre(); pintarLibre(); });
+    tf.appendChild(b);
+  }
+  const lista = LISTAS[libreTipo], idx = libreIdx[libreTipo];
+  $("dif-titulo").textContent = TIPOS.find((x) => x.id === libreTipo).titulo;
   const df = $("dif-fila");
   df.replaceChildren();
-  DIFICULTADES.forEach((d, i) => {
+  lista.forEach((d, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "b3d txt " + (i === libreDif ? "b-oro on" : "b-cielo");
+    b.className = "b3d txt " + (i === idx ? "b-oro on" : "b-cielo");
     b.innerHTML = '<span class="b-ico">' + d.emoji + "</span>";
-    b.title = d.nombre; b.setAttribute("aria-label", d.nombre); b.setAttribute("aria-pressed", String(i === libreDif));
-    b.addEventListener("click", () => { libreDif = i; guardarLibre(); pintarLibre(); });
+    b.title = d.nombre; b.setAttribute("aria-label", d.nombre); b.setAttribute("aria-pressed", String(i === idx));
+    b.addEventListener("click", () => { libreIdx[libreTipo] = i; guardarLibre(); pintarLibre(); });
     df.appendChild(b);
   });
-  const d = DIFICULTADES[libreDif];
+  const d = lista[idx];
   $("dif-nombre").textContent = d.emoji + " " + d.nombre + " · " + d.nota;
-  $("nota-libre").textContent = PUNTOS_LIBRE
-    ? "Sumas puntos para tu perfil según tu masa máxima (1 por cada " + PUNTOS_POR_MASA + " de masa, menos el primero). No da monedas."
-    : "Aquí no hay monedas ni puntos de perfil: solo se guarda tu masa máxima.";
-  const r = prog.libre[libreDif];
-  $("libre-record").textContent = r ? "🏆 Récord " + d.emoji + ": " + fmtNum(r) + " de masa" : "🏆 Aún sin récord en esta dificultad";
+  const r = recordDe(libreTipo, idx);
+  if (libreTipo === "masa") {
+    $("nota-libre").textContent = PUNTOS_LIBRE
+      ? "Sumas puntos para tu perfil según tu masa máxima (1 por cada " + PUNTOS_POR_MASA + " de masa, menos el primero). No da monedas."
+      : "Aquí no hay monedas ni puntos de perfil: solo se guarda tu masa máxima.";
+    $("libre-record").textContent = r ? "🏆 Récord " + d.emoji + ": " + fmtNum(r) + " de masa" : "🏆 Aún sin récord en esta dificultad";
+  } else if (libreTipo === "tiempo") {
+    $("nota-libre").textContent = "Aguanta todo lo que puedas mientras los bots te acosan. Sin monedas ni puntos de perfil: se guarda tu mayor tiempo.";
+    $("libre-record").textContent = r ? "🏆 Récord " + d.emoji + ": sobreviviste " + mmssEnt(r) : "🏆 Aún sin récord en esta dificultad";
+  } else {
+    $("nota-libre").textContent = "Encuentra y cómete a un bot con nombre propio que huye de ti (debes ser 25 % más grande). A los " + BUSCAR_PISTA + " s el minimapa lo señala. Se guarda tu mejor tiempo.";
+    $("libre-record").textContent = r ? "🏆 Mejor tiempo " + d.emoji + ": " + mmssEnt(r) : "🏆 Aún sin récord en esta dificultad";
+  }
 }
 
 // ----- Empezar una partida -----
+// Configuración de la partida de un nivel: la dificultad de su tipo + las bolas azules y portales de su país (TEMAS)
+function cfgDeNivel(L) {
+  const tema = TEMAS[L.tema] || TEMAS[0], base = { orbes: tema.orbes, portales: tema.portales, tipo: L.tipo };
+  if (L.tipo === "masa") return { ...DIFICULTADES[DIF_MASA[L.dif]], ...base };
+  if (L.tipo === "tiempo") return { ...ACOSO[L.dif], ...base };
+  return { ...BUSQUEDA[L.dif], ...base, obj: L.obj };
+}
 function jugarNivel(i) {
   if (!(i >= 0 && i < TOTAL) || i > hechoMax()) return;
-  if (!NIVELES[i]) {
-    if (PROBAR_NIVELES) { terminarNivel(i, 1 + Math.floor(Math.random() * 6)); return; }   // solo pruebas: da el nivel por pasado para ver la celebración
-    aviso("🚧 Los niveles todavía no están creados"); return;
-  }
-  aviso("🚧 Este nivel todavía no se puede jugar");           // las mecánicas de los niveles se definen después (sección 10); aquí se armará la partida con modo = "nivel"
+  if (PROBAR_NIVELES) { terminarNivel(i, 1 + Math.floor(Math.random() * 6)); return; }   // solo pruebas: da el nivel por pasado para ver la celebración
+  const L = NIVELES[i];
+  if (!L) { aviso("🚧 Este nivel todavía no está creado"); return; }
+  modo = "nivel"; nivelActual = i; tipoJ = L.tipo; difJugada = L.dif; metaJ = L.meta; cfg = cfgDeNivel(L);
+  mostrar("juego");
+  $("nombre-nivel").textContent = "Nivel " + (i + 1) + " " + ICONO_TIPO[L.tipo];
+  $("barra-juego").setAttribute("aria-label", "Nivel " + (i + 1) + ", " + TIPOS.find((x) => x.id === L.tipo).nombre);
+  iniciar();
 }
 // Al ganar un nivel (13.5.1): (a) guardar nivel, estrellas y monedas, (b) pintar el chip con el saldo real, (c) celebrar. escalon: 1 a 6 (1-3 doradas, 4-6 moradas).
 // Las monedas y el punto del portal se dan solo la PRIMERA vez que se pasa el nivel. Repetir sin mejorar las estrellas no celebra: solo vuelve al mapa.
@@ -1011,16 +1217,19 @@ function terminarNivel(i, escalon) {
   if (escalon > antes) prog.est[n] = escalon;
   guardarProg();                                              // (a)
   estado = "fin"; pausado = true;                             // el mundo se detiene detrás de la celebración
+  $("dividir").classList.remove("activo");
   pintarMonedas();                                            // (b)
   const abrir = () => abrirMapa(n, true);                     // el mapa se abre DESPUÉS de guardar: así se ve subir el agua
   if (!CELEBRAR || (!primera && escalon <= antes)) { abrir(); return; }
   cel.celebrar({ estrellas: Math.min(escalon, 3), moradas: Math.max(0, escalon - 3), monedas, monedasAntes, abrirMapa: abrir });   // (c)
 }
 function jugarLibre() {
-  modo = "libre"; cfg = DIFICULTADES[libreDif]; guardarLibre();
+  modo = "libre"; nivelActual = -1; metaJ = 0; tipoJ = libreTipo; difJugada = libreIdx[libreTipo];
+  cfg = { ...LISTAS[tipoJ][difJugada], tipo: tipoJ }; guardarLibre();
   mostrar("juego");
-  $("nombre-nivel").textContent = "♾️ Modo libre " + cfg.emoji;
-  $("barra-juego").setAttribute("aria-label", "Modo libre " + cfg.nombre);
+  const tp = TIPOS.find((x) => x.id === tipoJ);
+  $("nombre-nivel").textContent = (tipoJ === "masa" ? "♾️ Modo libre " : tp.emoji + " " + tp.nombre + " ") + cfg.emoji;
+  $("barra-juego").setAttribute("aria-label", "Modo libre " + tp.nombre + ", " + cfg.nombre);
   iniciar();
 }
 
@@ -1099,7 +1308,7 @@ async function instalarJuego() {
 // (si no, la sincronización lo volvería a traer). NO toca los puntos que el perfil del portal ya recibió. Devuelve true (también en la cuenta), false (no se pudo en la cuenta) o null (sin sesión).
 async function borrarHistorial() {
   reiniciando = true;
-  const vacio = { v: VERSION_PROG, hechos: 0, est: {}, libre: {} };
+  const vacio = { v: VERSION_PROG, hechos: 0, est: {}, libre: {}, tiempo: {}, buscar: {} };
   prog = vacio;
   try { for (const k of [CLAVE, CLAVE_LIBRE, "agario_record"]) localStorage.removeItem(k); } catch (e) {}
   try { guardarCola(leerCola().filter((e) => e.j !== ID)); } catch (e) {}
@@ -1165,7 +1374,7 @@ const pausaLibre = crearMenuPausa({                          // Modo libre: bot�
   ],
   alSalir: () => { pausado = false; mostrar("pantalla-libre"); },
 });
-const pausaSalir = crearMenuPausa({                          // niveles (cuando existan): «¿Salir?»
+const pausaSalir = crearMenuPausa({                          // niveles: «¿Salir?»
   titulo: "¿Salir?",
   textoContinuar: "Seguir jugando",
   textoSalir: "Salir al mapa",
@@ -1183,8 +1392,8 @@ $("btn-mapa-juego").addEventListener("click", () => pausaSalir.abrir());
 // ▶ Jugar / ▶ Continuar, 🌍 Mapa, 🗂️ Niveles, ♾️ Modo libre e ℹ️ Info los pone el propio mapa (compartido/mapa-niveles.js); aquí solo el ⚙️ de la esquina.
 $("btn-ajustes").addEventListener("click", () => abrirAjustes());
 $("btn-libre-jugar").addEventListener("click", jugarLibre);
-$("otra").addEventListener("click", jugarLibre);                                  // misma dificultad y nombre
-$("fin-cambiar").addEventListener("click", () => mostrar("pantalla-libre"));
+$("otra").addEventListener("click", () => (modo === "nivel" ? jugarNivel(nivelActual) : jugarLibre()));            // misma dificultad y nombre (en un nivel: Reintentar)
+$("fin-cambiar").addEventListener("click", () => (modo === "nivel" ? abrirMapa(nivelActual + 1) : mostrar("pantalla-libre")));   // en un nivel: Mapa
 $("nombre").addEventListener("keydown", (e) => { if (e.key === "Enter") jugarLibre(); });
 // ☰ (13.3): vista interna del mapa → «Atrás»; partida libre → Pausa; nivel → «¿Salir?»; el resto → menú principal (el mapa)
 $("btn-menu").addEventListener("click", () => {
@@ -1213,6 +1422,7 @@ $("sesion").addEventListener("click", async () => {   // solo en la app instalad
 });
 // Niveles pasados: gana el más alto. Récords del Modo libre: gana el mayor de cada dificultad.
 const mayor = (x, y) => Math.max(Number(x) || 0, Number(y) || 0);
+const menor = (x, y) => { x = Number(x) || 0; y = Number(y) || 0; return x && y ? Math.min(x, y) : x || y; };   // el tiempo más corto que no sea 0
 import("../compartido/progreso.js").then((m) => {
   nube = m.conectar(ID, {
     clave: CLAVE,
@@ -1224,7 +1434,13 @@ import("../compartido/progreso.js").then((m) => {
       for (let d = 0; d < DIFICULTADES.length; d++) { const r = mayor(a && a.libre[d], b && b.libre[d]); if (r > 0) libre[d] = r; }
       const est = {};                                         // estrellas: gana el mejor escalón de cada nivel
       for (const x of [a, b]) if (x) for (const k in x.est) est[k] = mayor(est[k], x.est[k]);
-      return { v: VERSION_PROG, hechos: mayor(a && a.hechos, b && b.hechos), est, libre };
+      const tiempo = {}, buscar = {};                         // tiempo sobrevivido: gana el mayor · tiempo en encontrar al bot: gana el menor
+      for (let d = 0; d < 3; d++) {
+        const r1 = mayor(a && a.tiempo[d], b && b.tiempo[d]), r2 = menor(a && a.buscar[d], b && b.buscar[d]);
+        if (r1 > 0) tiempo[d] = r1;
+        if (r2 > 0) buscar[d] = r2;
+      }
+      return { v: VERSION_PROG, hechos: mayor(a && a.hechos, b && b.hechos), est, libre, tiempo, buscar };
     },
     alCambiar: (v) => {
       prog = limpiar(v) || prog;
@@ -1258,7 +1474,10 @@ if (globalThis.__VERIFICAR_AGARIO || location.hash === "#calibrar") {
   window.__agario = {
     dificultades: DIFICULTADES, nuevoBot, pensar, TOTAL, ETAPAS,
     piloto: (f) => { piloto = f || null; },
-    jugar: (c, m) => { modo = m || "libre"; cfg = c; libreDif = Math.max(0, DIFICULTADES.findIndex((d) => d.nombre === c.nombre)); crearMundo(); iniciar(); },
+    // c.tipo: "masa" (por defecto) | "tiempo" | "buscar". m = "libre" | "nivel" (con c.meta)
+    jugar: (c, m) => { modo = m || "libre"; cfg = c; tipoJ = c.tipo || "masa"; nivelActual = c.nivel != null ? c.nivel : -1; metaJ = c.meta || 0; difJugada = Math.max(0, LISTAS[tipoJ].findIndex((d) => d.nombre === c.nombre)); crearMundo(); iniciar(); },
+    buscado: () => buscado, hallado: () => hallado, cfgDeNivel, LISTAS, NOMBRES_BUSCADOS, hechos: () => prog.hechos,
+    PROB: { acosador: PROB_ACOSADOR, elusivo: PROB_ELUSIVO, impulsivo: PROB_IMPULSIVO, comilon: PROB_COMILON, ninguno: 1 - PROB_ACOSADOR - PROB_ELUSIVO - PROB_IMPULSIVO - PROB_COMILON },
     paso: (dt) => actualizar(dt),
     estado: () => estado, tiempo: () => t, maxMasa: () => maxMasa, comidos: () => comidos,
     celdas: () => jugCeldas, cuerpos: () => cuerpos, bots: () => bots, portales: () => portales, orbes: () => orbes,
