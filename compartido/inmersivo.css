@@ -314,7 +314,7 @@ html.inmersivo.oscura {
    INICIO CON MAPA (ESTÁNDAR «estilo Deslizante»; ESTANDARES-juegos.md, sección 13). Referencia de la lógica: 5deslizante/juego-5deslizante.js.
    Referencia de USO DIRECTO de estas clases (sin copiarlas al HTML del juego): agua/index-agua.html. El HTML de Deslizante todavía las trae duplicadas con otros nombres (.menu-inicio, #btn-inicio-*, #sesion…).
    Todas las clases llevan un nombre propio (ini-, barra-nivel, cuadros-datos, dif-, libre-, aj-, chip-sesion) para no chocar con las de otros juegos.
-   Lo que NO está aquí (todavía vive en el HTML de Deslizante): estrellas (.est, .fila-est) y celebración (.cel-*), ventana de victoria, zoom y tablero.
+   Lo que NO está aquí (todavía vive en el HTML de Deslizante): celebración (.cel-*, vive en compartido/celebracion-estrellas.js), ventana de victoria, zoom y tablero. Las estrellas (.est, .fila-est) están al final de este archivo.
    =================================================================================================================== */
 
 /* Colores extra de esta variante */
@@ -392,3 +392,36 @@ button.chip:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .cuadros-datos > div { padding: 3px 4px; font-size: .6rem; }
   .cuadros-datos b { font-size: .95rem; }
 }
+
+/* ===== ESTRELLAS (sección 13.5 de los estándares; 28 nov 2026) =====
+   Estrella dorada (.est.oro), morada brillante (.est.mor) y vacía (.est.vacia). Tamaño con --e (por defecto 16px). .fila-est = fila de 3 estrellas;
+   .est.pop = entrada con giro (se usa --i para escalonarlas); .meta-estrellas = estrellas + texto de la meta en el mensaje de un nivel.
+   Las reglas .est* son las mismas que inyecta compartido/celebracion-estrellas.js (repetirlas no estorba). Las .cel-* viven en ese módulo. */
+.est { position: relative; display: inline-block; flex: none; width: var(--e, 16px); height: var(--e, 16px); }
+.est::before { content: ""; position: absolute; inset: 0;
+clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.est.vacia::before { background: rgba(255,255,255,.16); }
+.est.oro { filter: drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
+.est.oro::before { background: linear-gradient(160deg, #fff6b0 0%, #ffc61f 45%, #c97a00 100%); }
+.est.mor { filter: drop-shadow(0 0 3px rgba(200,130,255,.95)) drop-shadow(0 0 9px rgba(120,80,255,.6)); }
+.est.mor::before {
+background:
+linear-gradient(115deg, transparent 38%, rgba(255,255,255,.95) 48%, rgba(255,255,255,0) 58%) 150% 0 / 260% 100% no-repeat,
+linear-gradient(135deg, rgba(255,70,200,.5), rgba(255,225,90,.42), rgba(70,255,170,.42), rgba(70,200,255,.5), rgba(180,70,255,.5), rgba(255,70,200,.5)) 0% 50% / 200% 200%,
+radial-gradient(circle at 35% 28%, #f0c8ff, #a52df0 50%, #5a0fa8);
+animation: reflejo 2.2s linear infinite; }
+.est.mor::after { content: ""; position: absolute; inset: -35%; pointer-events: none;
+background:
+radial-gradient(circle at 12% 22%, #fff 0 1px, transparent 1.7px),
+radial-gradient(circle at 88% 30%, #ffd1f5 0 1px, transparent 1.7px),
+radial-gradient(circle at 78% 86%, #c9f3ff 0 1px, transparent 1.7px),
+radial-gradient(circle at 20% 80%, #fff2a8 0 1px, transparent 1.7px),
+radial-gradient(circle at 50% 8%, #b8ffd9 0 1px, transparent 1.7px);
+animation: centelleo 1.3s ease-in-out infinite alternate; }
+.est.mor { overflow: hidden; overflow: clip; overflow-clip-margin: 9px; }
+@keyframes reflejo { to { background-position: -60% 0, 100% 50%, 0 0; } }
+@keyframes centelleo { from { opacity: .2; transform: scale(.85) rotate(0deg); } to { opacity: 1; transform: scale(1.1) rotate(25deg); } }
+.fila-est { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.est.pop { animation: est-pop .55s cubic-bezier(.2, .9, .3, 1.3) both; animation-delay: calc(var(--i, 0) * .18s); }
+@keyframes est-pop { from { transform: scale(0) rotate(-180deg); opacity: 0; } 60% { transform: scale(1.35) rotate(20deg); opacity: 1; } to { transform: scale(1) rotate(0); } }
+.meta-estrellas { display: flex; align-items: center; justify-content: center; gap: 8px; }

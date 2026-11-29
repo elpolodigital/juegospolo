@@ -22,6 +22,8 @@
 const PATRON_CLAVES = /_v\d+$/;
 const CLAVES_EXTRA = [
   "fondo_madera",
+  // Buscaminas guarda TODO su progreso en «buscaminas:mejores» (no termina en _v1), así que se anota aquí para que entre en la copia
+  "buscaminas:mejores",
   // Ajedrez guarda con «ajedrez:nombre» (no termina en _v1), así que se anota aquí para que entre en la copia
   "ajedrez:ganados", "ajedrez:mapa", "ajedrez:nivel", "ajedrez:color",
   // Solitario guarda con «solitario-nombre» (con guion, sin _v1). Su Modo libre usa «solitario_libre_v1», que ya entra por el patrón
