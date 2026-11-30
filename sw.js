@@ -45,7 +45,9 @@
 // Versión 233 = «2048» con el inicio con mapa estándar (sin pantalla de inicio), Modo libre solo con récord por tablero (sin puntos), mapa solo de países (195 × 20 = 3 900, tamaños de 3×3 a 15×15 sorteados en niveles-2048.js), monedas y celebración de estrellas; cambian 2048/index-2048.html, juego-2048.js y niveles-2048.js, y niveles-2048.js entra a la lista sin internet (juego-2048.js lo importa y faltaba: sin él no abría sin conexión). Como los juegos van «copia primero», sin subir la versión se sigue viendo el 2048 viejo.
 // Versión 238 = portal: botón «Descargar para celular» (logo del portal) con confirmación y aceptación del aviso de privacidad, y aviso de privacidad integral; cambia solo index.html
 // Versión 239 = «agario» cambia de carpeta a «2agario» (index-2agario.html, juego-2agario.js y niveles-2agario.js; el id «agario» NO cambia, así que los puntos y el progreso siguen igual) y pasa al 2.º lugar de la zona «Juegos»; abre directo en el mapa del país (sin pantalla de inicio) con ⚙️ Ajustes en la esquina; entra «niveles.js» a su lista de archivos sin internet (los archivos manifest-2agario.webmanifest, sw-2agario.js e iconos NO van en esta lista: son de su app instalable).
-const VERSION = 239;
+// Versión 241 = «batallanaval» abre directo en el mapa (sin pantalla de inicio; ⚙️ Ajustes en la esquina) con el mapa solo de países (195 × 20 = 3 900 niveles, antes 22 600) y su ♾️ Modo libre ya se puede jugar (colocar la flota y batalla contra el rival con 5 dificultades, tableros de 15×15 a 50×50): se agregan a su lista ia-batallanaval.js (lleva el sufijo), tablero-batallanaval.js y batalla-batallanaval.js (nombre completo). Sube también batallanaval/index-batallanaval.html, juego-, logica-, ia-, tablero- y batalla-batallanaval.js y juegos.js.
+// Versión 242 = se fusionaron los archivos de compartido/ (de 17 a 9): cola-puntos, almacen y configs → local.js; firebase, jugador y progreso → nube.js; geografia-mapa y etapas-mapa → datos-mapa.js; menu-pausa y celebracion-estrellas → interfaz.js; inmersivo.css (con la portada animada) quedó dentro de estilos.css, por eso ya no se lista compartido/inmersivo.css (si siguiera en CRITICOS la instalación sin internet fallaría). Cambian index.html y los index/juego de cada juego (rutas de import). Hay que subir TODO junto y con esta VERSION nueva para que los dispositivos cambien de copia.
+const VERSION = 242;
 const CACHE = "juegos-v" + VERSION;
 const ESPERA_RED = 3000;
 
@@ -103,7 +105,7 @@ const JUEGOS = {
   fate: ["juego.js", "datos-fate.js", "mazmorra-fate.js"], // los dos últimos llevan su nombre completo
   bloques: ["juego.js", "logica.js", "niveles.js"],
   rubik: ["juego.js", "logica.js"],
-  paperio: ["juego.js", "niveles.js", "paperio-mapa.js", "michoacan.js", "colima.js", "bajacaliforniasur.js", "campeche.js", "etapas.js"],
+  paperio: ["juego.js", "niveles.js", "etapas-paperio.js", "michoacan.js", "colima.js", "bajacaliforniasur.js", "campeche.js"], // etapas-paperio.js lleva su nombre completo (paperio-mapa.js y geografia-paperio.js ya no existen)
   supervivencia: ["juego.js"],
   saltanubes: ["juego.js", "generador-saltanubes.js"], // generador-saltanubes.js lleva su nombre completo
   lanzapajaros: ["juego.js"],
@@ -118,7 +120,7 @@ const JUEGOS = {
   atasco: ["juego.js", "logica.js", "niveles.js", "generador-atasco.js", "datos-niveles-atasco.js"], // generador-atasco.js y datos-niveles-atasco.js llevan su nombre completo; generar-niveles-atasco.mjs y generados/ son solo para consola y no se guardan sin internet
   conectar: ["juego.js"],
   torrepasteles: ["juego.js", "logica.js"],
-  batallanaval: ["juego.js", "logica.js"],
+  batallanaval: ["juego.js", "logica.js", "ia.js", "tablero-batallanaval.js", "batalla-batallanaval.js"], // los dos últimos llevan su nombre completo
   serpiente: ["juego.js", "tipos-nivel-serpiente.js"], // tipos-nivel-serpiente.js lleva su nombre completo
   polocubos: ["juego.js", "logica.js", "ia.js", "patrones-polocubos.js", "solver-polocubos.js"], // patrones y solver llevan su nombre completo
   billar: ["juego.js", "economia-billar.js"], // economia-billar.js lleva su nombre completo
@@ -131,14 +133,14 @@ const JUEGOS = {
 const ARCHIVOS = [
   "./", "index.html", "sin-internet.html", "juegos.js", "manifest.webmanifest",
   "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png", "iconos/icono-maskable-512.png",
-  "compartido/estilos.css", "compartido/inmersivo.css", "compartido/qr-portal.js", "compartido/qr-generador.js", "imagenes/logo-portal.webp", "imagenes/agario.webp", "imagenes/gominolas.webp", "imagenes/restaurante.webp", "imagenes/rompecabezas.webp", "imagenes/pradera.webp", "imagenes/ajedrez.webp", "imagenes/solitario.webp", "imagenes/botellascolores.webp", "imagenes/buscaminas.webp", "imagenes/corredor.webp", "imagenes/pantano.webp", "imagenes/piano.webp", "imagenes/saltarin.webp", "imagenes/dulces.webp", "imagenes/defendercastillo.webp", "imagenes/deslizante.webp", "imagenes/slither.webp", "compartido/firebase.js", "compartido/jugador.js", "compartido/configs.js", "compartido/pantalla-completa.js", "compartido/progreso.js", "compartido/cola-puntos.js", "compartido/menu-pausa.js", "compartido/fondo-madera.js", "compartido/almacen.js", "compartido/mapa-niveles.js", "compartido/etapas-mapa.js", "compartido/geografia-mapa.js", "compartido/contornos-paises.js", "compartido/posiciones-paises.js", "compartido/dificultad-niveles.js", "compartido/celebracion-estrellas.js", "imagenes/fondomaderaclara.webp", "imagenes/fondomaderaoscura.webp",
+  "compartido/estilos.css", "compartido/qr-portal.js", "compartido/qr-generador.js", "imagenes/logo-portal.webp", "imagenes/agario.webp", "imagenes/gominolas.webp", "imagenes/restaurante.webp", "imagenes/rompecabezas.webp", "imagenes/pradera.webp", "imagenes/ajedrez.webp", "imagenes/solitario.webp", "imagenes/botellascolores.webp", "imagenes/buscaminas.webp", "imagenes/corredor.webp", "imagenes/pantano.webp", "imagenes/piano.webp", "imagenes/saltarin.webp", "imagenes/dulces.webp", "imagenes/defendercastillo.webp", "imagenes/deslizante.webp", "imagenes/slither.webp", "compartido/firebase.js", "compartido/jugador.js", "compartido/configs.js", "compartido/pantalla-completa.js", "compartido/progreso.js", "compartido/cola-puntos.js", "compartido/menu-pausa.js", "compartido/fondo-madera.js", "compartido/almacen.js", "compartido/mapa-niveles.js", "compartido/etapas-mapa.js", "compartido/geografia-mapa.js", "compartido/contornos-paises.js", "compartido/posiciones-paises.js", "compartido/dificultad-niveles.js", "compartido/celebracion-estrellas.js", "imagenes/fondomaderaclara.webp", "imagenes/fondomaderaoscura.webp",
 ];
 for (const [carpeta, extra] of Object.entries(JUEGOS)) {
   ARCHIVOS.push(carpeta + "/", carpeta + "/index-" + carpeta + ".html", ...extra.map((f) => carpeta + "/" + nombreArchivo(carpeta, f)));
 }
 
 // ----- Lo básico: sin esto el portal no abre. Si falla la RED al guardarlo, se cancela la instalación (queda la copia anterior) -----
-const CRITICOS = ["./", "index.html", "sin-internet.html", "juegos.js", "manifest.webmanifest", "compartido/estilos.css", "compartido/inmersivo.css",
+const CRITICOS = ["./", "index.html", "sin-internet.html", "juegos.js", "manifest.webmanifest", "compartido/estilos.css",
   "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png", "iconos/icono-maskable-512.png"];
 const TIEMPO_INSTALACION = 60000; // al instalar se espera como máximo esto por los juegos; lo que falte se completa después
 const MARCA = "copia-completa.marca"; // se guarda en la copia nueva cuando YA tiene todos los archivos

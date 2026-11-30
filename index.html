@@ -52,8 +52,8 @@
     html[data-tema="oscuro"] body { background: radial-gradient(ellipse at 50% 0%, #23252b, #101114 70%) fixed; }
 
     /* ----- Logo del portal, redondo, lo primero que se ve arriba de todo ----- */
-    .portada { display: flex; justify-content: center; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 6px; }
-    .portada-logo { width: clamp(84px, 24vw, 112px); height: clamp(84px, 24vw, 112px); border-radius: 50%; object-fit: cover; background: #0b0d3d;
+    .portada { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 10px; }
+    .portada-logo { width: clamp(126px, 36vw, 168px); height: clamp(126px, 36vw, 168px); border-radius: 50%; object-fit: cover; background: #0b0d3d;
       border: 4px solid var(--fondo); box-shadow: 0 0 0 3px var(--acento), 0 6px 14px rgba(0,0,0,.25); }
 
     /* ----- Botones grandes de zona (arriba de todo) ----- */
@@ -101,7 +101,7 @@
 
     @media (max-width: 380px) { .zona-btn { min-height: 68px; } }
     @media (prefers-reduced-motion: reduce) { .zona-btn, .btn-menu, .panel, .panel-fondo { transition: none; } }
-    /* ----- Barra superior: ☰ a la izquierda y redes sociales a la derecha ----- */
+    /* ----- Barra superior: solo el botón ☰ (las redes sociales están dentro del panel, en «Conoce a Polo») ----- */
     .topbar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 12px; background: var(--fondo); border-bottom: 1px solid var(--borde);
       padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
     .btn-menu { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 46px; height: 46px; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
@@ -110,14 +110,17 @@
     .btn-menu span { display: block; width: 22px; height: 3px; border-radius: 2px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.35); }
     .btn-menu:active { transform: translateY(3px); box-shadow: 0 1px 0 #4f5662, inset 0 2px 0 rgba(255,255,255,.6); }
     .btn-menu:focus-visible, .op:focus-visible, .panel-x:focus-visible, .red:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
-    .redes { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-    .redes-txt { font-size: .8rem; font-weight: 700; color: var(--suave); }
-    .red { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 1.2rem; font-weight: 900; line-height: 1; color: #fff; text-decoration: none; border-radius: 50%; border: 2px solid rgba(0,0,0,.25);
+    /* Submenú «Conoce a Polo» (dentro del panel ☰): botón con la foto del portal y, al tocarlo, los botones de redes sociales */
+    .op-foto { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #0b0d3d; border: 2px solid var(--acento); }
+    .op-flecha { margin-left: auto; font-size: 1rem; transition: transform .15s; }
+    #opPolo[aria-expanded="true"] .op-flecha { transform: rotate(180deg); }
+    .redes-sub { display: flex; flex-direction: column; gap: 8px; padding-left: 14px; }
+    .red { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 14px; font-weight: 800; color: #fff; text-decoration: none; border-radius: 14px; border: 2px solid rgba(0,0,0,.25);
       box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.35); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .red-ico { flex: none; width: 1.6em; text-align: center; font-size: 1.2rem; font-weight: 900; line-height: 1; }
     .red.yt { background: #e62117; } .red.fb { background: #1877f2; } .red.tt { background: #111; }
     .red.ig { background: linear-gradient(45deg, #f9a03c, #e1306c 55%, #7b3fe4); }
-    .red.sin-enlace { opacity: .45; cursor: default; }
-    .red:not(.sin-enlace):hover { filter: brightness(1.1); }
+    .red:hover { filter: brightness(1.1); }
 
     /* ----- Panel lateral izquierdo ----- */
     .panel-fondo { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -156,18 +159,14 @@
     .modal h2 { margin: 0 0 10px; font-size: 1.2rem; }
     .modal .btn { margin-top: 12px; }
 
-    /* ----- Botón «Descargar para celular» (logo del portal con la etiqueta sobre su borde inferior) ----- */
-    .tel-zona { display: flex; justify-content: center; padding: 8px 16px 30px; }
-    .btn-tel { position: relative; flex: none; width: clamp(104px, 30vw, 132px); height: clamp(104px, 30vw, 132px); padding: 0; cursor: pointer; background: none; border: 0; border-radius: 50%;
-      touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .07s, filter .15s; }
-    .btn-tel-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #0b0d3d; border: 4px solid var(--fondo);
-      box-shadow: 0 0 0 3px #2fc04a, 0 6px 0 #187a2b, 0 10px 14px rgba(0,0,0,.3); transition: box-shadow .07s; }
-    .btn-tel-txt { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 62%); white-space: nowrap; padding: 6px 14px; font-size: .82rem; font-weight: 800; line-height: 1.15; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35);
-      background: linear-gradient(180deg, #8ff08a, #2fc04a 60%, #187a2b 160%); border: 2px solid #187a2b; border-radius: 999px; box-shadow: 0 3px 0 #187a2b, 0 5px 8px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.55); }
+    /* ----- Botón «Descargar para celular» (debajo del logo de arriba; sin imagen propia) ----- */
+    .tel-zona { display: flex; justify-content: center; }
+    .btn-tel { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 22px; font: inherit; font-size: .95rem; font-weight: 800; line-height: 1.15; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); cursor: pointer;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent; background: linear-gradient(180deg, #8ff08a, #2fc04a 60%, #187a2b 160%); border: 2px solid #187a2b; border-radius: 999px;
+      box-shadow: 0 4px 0 #187a2b, 0 6px 8px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.55); transition: transform .07s, box-shadow .07s, filter .15s; }
     .btn-tel:hover { filter: brightness(1.06); }
-    .btn-tel:active { transform: translateY(4px); }
-    .btn-tel:active .btn-tel-img { box-shadow: 0 0 0 3px #2fc04a, 0 2px 0 #187a2b, 0 4px 8px rgba(0,0,0,.3); }
-    .btn-tel:focus-visible { outline: 3px solid var(--texto); outline-offset: 6px; }
+    .btn-tel:active { transform: translateY(3px); box-shadow: 0 1px 0 #187a2b, inset 0 2px 0 rgba(255,255,255,.55); }
+    .btn-tel:focus-visible { outline: 3px solid var(--texto); outline-offset: 4px; }
 
     /* ----- Ventana de instalar y aviso de privacidad ----- */
     .modal p { margin: 0 0 10px; line-height: 1.45; }
@@ -192,13 +191,16 @@
 <body>
   <!-- Logo del portal (foto redonda): imagenes/logo-portal.webp; si no carga, el icono de la app; si tampoco, se oculta -->
   <div class="portada">
-    <img class="portada-logo" src="imagenes/logo-portal.webp" alt="Portal de Juegos El Polo" width="112" height="112" decoding="async"
+    <img class="portada-logo" src="imagenes/logo-portal.webp" alt="Portal de Juegos El Polo" width="168" height="168" decoding="async"
       onerror="if(!this.dataset.f){this.dataset.f=1;this.src='iconos/icono-192.png'}else{this.hidden=true}" />
+    <!-- Botón «Descargar para celular»: abajo del logo. Se oculta si el portal ya está instalado (JS de «Agregar a la pantalla de inicio»). -->
+    <div class="tel-zona" id="telZona">
+      <button class="btn-tel" id="btnTel" type="button" aria-label="Descargar para celular: instalar el portal en el teléfono"><span aria-hidden="true">📲</span> Descargar para celular</button>
+    </div>
   </div>
-  <!-- Barra superior: botón ☰ (abre el panel de la izquierda) y enlaces a las redes sociales (se llenan desde «REDES» en el script de abajo) -->
+  <!-- Barra superior: botón ☰ (abre el panel de la izquierda; ahí dentro están «Conoce a Polo» y las redes sociales) -->
   <div class="topbar">
     <button class="btn-menu" id="btnMenu" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="panel"><span></span><span></span><span></span></button>
-    <nav class="redes" aria-label="Mis redes sociales"><span class="redes-txt">Sígueme</span><span id="redes" style="display:contents"></span></nav>
   </div>
 
   <!-- Zonas: Juegos (verde) y Juegos en desarrollo (azul) -->
@@ -222,14 +224,6 @@
     </div>
   </header>
   <main>
-    <!-- Botón «Descargar para celular»: usa el logo del portal (el mismo de arriba). Se oculta si el portal ya está instalado. -->
-    <div class="tel-zona" id="telZona">
-      <button class="btn-tel" id="btnTel" type="button" aria-label="Descargar para celular: instalar el portal en el teléfono">
-        <img class="btn-tel-img" src="imagenes/logo-portal.webp" alt="" width="132" height="132" decoding="async"
-          onerror="if(!this.dataset.f){this.dataset.f=1;this.src='iconos/icono-192.png'}else{this.hidden=true}" />
-        <span class="btn-tel-txt">Descargar para celular</span>
-      </button>
-    </div>
     <section id="zonaJuegos" role="tabpanel" aria-labelledby="tabJuegos">
       <div id="lista" class="rejilla"></div>
       <p id="vacioJuegos" class="vacio" hidden>Todavía no hay juegos terminados. Mira los que están en desarrollo.</p>
@@ -263,6 +257,13 @@
       <button class="op" id="opInstalar" type="button"><span class="op-ico">📲</span> Agregar a la pantalla de inicio</button>
       <p class="op-nota" id="notaInstalar" role="status" hidden></p>
       <button class="op" id="opTema" type="button"><span class="op-ico" id="opTemaIco">🌙</span> <span id="opTemaTxt">Modo oscuro</span></button>
+      <!-- «Conoce a Polo»: foto del portal + submenú con las redes sociales (se llenan desde «REDES» en el script de abajo) -->
+      <button class="op" id="opPolo" type="button" aria-expanded="false" aria-controls="redesSub">
+        <img class="op-foto" src="imagenes/logo-portal.webp" alt="" width="34" height="34" decoding="async"
+          onerror="if(!this.dataset.f){this.dataset.f=1;this.src='iconos/icono-192.png'}else{this.hidden=true}" />
+        <span>Conoce a Polo</span><span class="op-flecha" aria-hidden="true">▾</span>
+      </button>
+      <div class="redes-sub" id="redesSub" aria-label="Redes sociales de Polo" hidden></div>
       <!-- QR fijo del portal con el logo (se dibuja al abrir el panel por primera vez: compartido/qr-portal.js) -->
       <section class="qr-zona" id="qrZona" aria-label="Código QR del portal">
         <h3>📱 Comparte el portal</h3>
@@ -489,22 +490,27 @@
         .catch(() => {});
     }
 
-    // ----- Redes sociales (barra superior): pon aquí tus enlaces. Las que tienen url vacía salen apagadas y sin enlace. -----
+    // ----- Redes sociales (submenú «Conoce a Polo» del panel ☰): cambia aquí los enlaces -----
     const REDES = [
-      { nombre: "YouTube", url: "", clase: "yt", texto: "▶" },
-      { nombre: "Facebook", url: "", clase: "fb", texto: "f" },
-      { nombre: "Instagram", url: "", clase: "ig", texto: "◎" },
-      { nombre: "TikTok", url: "", clase: "tt", texto: "♪" },
+      { nombre: "YouTube", url: "https://youtube.com/elpolodigital", clase: "yt", texto: "▶" },
+      { nombre: "Facebook", url: "https://facebook.com/elpolodigital", clase: "fb", texto: "f" },
+      { nombre: "Instagram", url: "https://instagram.com/elpolodigital", clase: "ig", texto: "◎" },
+      { nombre: "TikTok", url: "https://tiktok.com/elpolodigital", clase: "tt", texto: "♪" },
     ];
     for (const r of REDES) {
       const a = document.createElement("a");
       a.className = "red " + r.clase;
-      a.textContent = r.texto;
-      a.setAttribute("aria-label", r.nombre);
-      if (r.url) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.nombre; }
-      else { a.classList.add("sin-enlace"); a.title = r.nombre + " (próximamente)"; }
-      $("redes").appendChild(a);
+      const ico = document.createElement("span");
+      ico.className = "red-ico"; ico.setAttribute("aria-hidden", "true"); ico.textContent = r.texto;
+      a.append(ico, r.nombre);
+      a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      $("redesSub").appendChild(a);
     }
+    $("opPolo").addEventListener("click", () => {
+      const abrir = $("redesSub").hidden;
+      $("redesSub").hidden = !abrir;
+      $("opPolo").setAttribute("aria-expanded", String(abrir));
+    });
 
     // ----- Panel lateral (☰) y aviso de privacidad -----
     const panel = $("panel"), btnMenu = $("btnMenu"), priv = $("priv");
@@ -554,7 +560,7 @@
       if (e.key !== "Tab") return;
       const caja = !priv.hidden ? priv : !inst.hidden ? inst : panelAbierto() ? panel : null; // Tab no se sale de la ventana que esté arriba
       if (!caja) return;
-      const bs = [...caja.querySelectorAll("button:not(:disabled):not([hidden]), input:not(:disabled)")];
+      const bs = [...caja.querySelectorAll("button:not(:disabled):not([hidden]), input:not(:disabled), a[href]")].filter((el) => !el.closest("[hidden]"));
       if (!bs.length) return;
       const i = bs.indexOf(document.activeElement);
       const sig = e.shiftKey ? (i <= 0 ? bs.length - 1 : i - 1) : (i < 0 || i === bs.length - 1 ? 0 : i + 1);

@@ -6,7 +6,21 @@ Referencias: **2048** (capa «Comenzar», opciones dentro de ☰ Pausa y mapa co
 
 **Cambio de estándar (21 nov 2026): el juego abre directo en el nivel y no hay pantalla de menú principal.** Al abrir se ve el juego ya cargado, tapado por una capa semitransparente con un solo botón verde **▶ Comenzar**. Las opciones (♾️ Modo libre, 📋 Niveles, 🔄 Reiniciar, 🚪 Menú principal) están en el menú del botón **☰ Pausa**. Esto reemplaza al velo con tres botones (♾️ · 🗂️ · ▶ Continuar) y a las columnas de botones del menú principal; ver secciones 7 y 9. Los juegos que todavía no se tocan (p. ej. Spider) siguen con el velo viejo hasta que se migren; Deslizante ya no usa el velo: tiene su propio inicio (sección 13). Referencia nueva: **2048** (Comenzar + ☰ Pausa con Modo libre y Niveles + mapa con listas de 5 columnas).
 
-**Segundo estándar de inicio (23 nov 2026): «Inicio con mapa» (el de Puzle deslizante), sección 13.** Existen ahora DOS formas de abrir un juego: la capa «▶ Comenzar» (secciones 7 y 9, referencia 2048) y el **inicio con mapa** (**sin pantalla de inicio desde el 27 nov 2026**: el juego abre directo en el mapa de un solo país, que es el menú principal, con ⚙️ Ajustes en la esquina; referencia **Buscaminas**; Puzle deslizante y Agua todavía traen la pantalla de inicio anterior y están por migrar). Se usa el que se pida: cuando se diga «inicio con mapa» o «inicio estilo Deslizante» se aplica la sección 13 completa (con su revisión 13.11 en lugar de la 9) y, en ese juego, **manda la 13 sobre 1, 7 y 9 en lo que se contradigan** (los puntos donde difiere están en el recuadro 13.3). Sus estilos compartidos están al final de `compartido/inmersivo.css` (bloque «INICIO CON MAPA»). **Agua** (24 nov 2026) es el primer juego que usa esas clases directamente, sin copiarlas a su HTML; Deslizante todavía las trae duplicadas con otros nombres.
+**Archivos de `compartido/` fusionados (29 nov 2026, `sw.js` v242).** Donde este documento (o el README) nombre un archivo viejo, hoy vive en el nuevo; los nombres de las funciones NO cambian, solo la ruta del `import`:
+
+| Antes | Ahora |
+|---|---|
+| `cola-puntos.js`, `almacen.js`, `configs.js` | `compartido/local.js` (todo lo que funciona sin Firebase ni internet) |
+| `firebase.js`, `jugador.js`, `progreso.js` | `compartido/nube.js` (todo lo que usa Firebase; se carga con `import()` dinámico donde el juego deba abrir aunque no haya red) |
+| `geografia-mapa.js`, `etapas-mapa.js` | `compartido/datos-mapa.js` (los generadores de `herramientas/` leen `PAISES_MUNDO` de aquí) |
+| `menu-pausa.js`, `celebracion-estrellas.js` | `compartido/interfaz.js` |
+| `inmersivo.css` (con la portada y el bloque de madera) | dentro de `compartido/estilos.css`: **ya no se enlaza `inmersivo.css`**, solo `estilos.css` |
+
+Siguen sueltos a propósito: `fondo-madera.js`, `pantalla-completa.js` (se cargan con `<script type="module" src>` y actúan al cargarse), `mapa-niveles.js`, `contornos-paises.js` y `posiciones-paises.js` (datos grandes generados, se cargan bajo demanda), `qr-portal.js` y `qr-generador.js` (librería MIT incluida tal cual) y `dificultad-niveles.js`.
+
+**Segundo estándar de inicio (23 nov 2026): «Inicio con mapa» (el de Puzle deslizante), sección 13.** Existen ahora DOS formas de abrir un juego: la capa «▶ Comenzar» (secciones 7 y 9, referencia 2048) y el **inicio con mapa** (**sin pantalla de inicio desde el 27 nov 2026**: el juego abre directo en el mapa de un solo país, que es el menú principal, con ⚙️ Ajustes en la esquina; referencia **Buscaminas**; **Puzle deslizante y Ajedrez se migraron el 28 nov 2026**; Agua y los juegos que según `sw.js` se hicieron con la pantalla de inicio anterior —billar (v226), estacionamiento (v229) y solitario (v232)— hay que confirmar si ya se migraron). Se usa el que se pida: cuando se diga «inicio con mapa» o «inicio estilo Deslizante» se aplica la sección 13 completa (con su revisión 13.11 en lugar de la 9) y, en ese juego, **manda la 13 sobre 1, 7 y 9 en lo que se contradigan** (los puntos donde difiere están en el recuadro 13.3). Sus estilos compartidos están al final de `compartido/inmersivo.css` (bloque «INICIO CON MAPA»). **Agua** (24 nov 2026) es el primer juego que usa esas clases directamente, sin copiarlas a su HTML; Deslizante todavía las trae duplicadas con otros nombres.
+
+**Regla general nueva (28 nov 2026): TODOS los juegos abren con una portada animada** (sección 14). Es una pantalla de presentación de ~1,5 s, con el nombre del juego animado («POLO» + el nombre en cubitos de colores), que se ve **cada vez que se abre el juego y ANTES de lo demás** (antes del mapa en el inicio con mapa, antes de la capa «▶ Comenzar» en la sección 7). **No es una pantalla de inicio**: no tiene botones y se quita sola. Referencia: **Polo Blocks** (`bloques/index-bloques.html`). Sus estilos reutilizables están en `compartido/inmersivo.css` (clases `.portada*`).
 
 ## 1. Botones fijos (en TODOS los juegos)
 
@@ -49,7 +63,7 @@ Casi todos los juegos tendrán monedas. El chip es siempre el mismo: **dorado** 
 <span class="chip chip-monedas"><span class="moneda"></span>1 250</span>
 ```
 
-Va en una zona libre: arriba-derecha con los demás chips (`.hud-der`, como en Gominolas) o, como en Estacionamiento, en una fila de información debajo de ☰. Las monedas se gastan, así que su progreso se sincroniza con una regla propia (no con `unirMaximos`); Estacionamiento lo resuelve con `unirCartera`.
+Va en una zona libre: arriba-derecha con los demás chips (`.hud-der`, como en Gominolas) o, como en Estacionamiento, en una fila de información debajo de ☰. Las monedas se gastan, así que su progreso se sincroniza con una regla propia (no con `unirMaximos`); Estacionamiento lo resuelve con `unirCartera`. **Monedas en movimiento** (las que viajan al chip al pasar un nivel): ver 13.5.1.
 
 ## 4. Dos tipos de juego
 
@@ -110,7 +124,7 @@ Referencia: **2048** (`2048/index-2048.html` y `juego-2048.js`) para la capa «C
 
 ### 7.0 Al abrir un juego: el juego ya está cargado, con la capa «Comenzar» (regla general)
 
-**Nunca se abre en una pantalla de menú.** Al abrir un juego se ve **el juego ya cargado** y, encima, una **capa semitransparente** (`.capa-comenzar`: negro al 38 % con 2 px de difuminado) con **un solo botón verde centrado: «▶ Comenzar»** (`b3d txt grande b-verde`). La capa deja ver el juego pero no deja jugar hasta tocar el botón. **No lleva título, resumen ni frases de instrucciones.** Qué se carga detrás depende del juego:
+**Nunca se abre en una pantalla de menú.** Al abrir un juego se ve **el juego ya cargado** y, encima, una **capa semitransparente** (`.capa-comenzar`: negro al 38 % con 2 px de difuminado) con **un solo botón verde centrado: «▶ Comenzar»** (`b3d txt grande b-verde`). La capa deja ver el juego pero no deja jugar hasta tocar el botón. **No lleva título, resumen ni frases de instrucciones.** Qué se carga detrás depende del juego: *(Antes de todo esto se ve la portada animada de la sección 14, 1,5 s, y luego aparece el juego con la capa.)*
 
 | Tipo de juego | Qué se ve detrás de la capa | Ejemplos |
 |---|---|---|
@@ -265,7 +279,7 @@ Mientras un juego está en `EN_DESARROLLO` y sin publicar, sus niveles se pueden
 
 Mientras un juego está en `EN_DESARROLLO` (`juegos.js`) sus puntos **nunca suman al total** (`jugador.js`: solo guardan la mejor marca y, si juega el administrador, van a `totalPrueba`). Al pasarlo a «Juegos» **empiezan a contar para todos**, así que antes de pasarlo se revisa esta lista, en este orden:
 
-1. **Estándares completos** (secciones 1, 2, 7 y 9; o 1, 2 y 13 si el juego usa el inicio con mapa): 🎮 Portal de Juegos, ☰ Pausa/Atrás en `b-cielo`, madera, ⛶, juego cargado al abrir con la capa **▶ Comenzar** (♾️ Modo libre y 📋 Niveles dentro de ☰ Pausa), 👤 Iniciar sesión, pantalla de Modo libre, mapa armado con el mundo oculto, pausa estándar y fin de nivel sobre el tablero (6). Ningún `b-gris` en menús ni `velo` oscuro propio: las pantallas de menú usan `.pant-menu` y la ayuda («Cómo se juega») la ventana `.pausa-*` con «Entendido».
+1. **Estándares completos** (**portada animada, sección 14**; secciones 1, 2, 7 y 9; o 1, 2 y 13 si el juego usa el inicio con mapa): 🎮 Portal de Juegos, ☰ Pausa/Atrás en `b-cielo`, madera, ⛶, juego cargado al abrir con la capa **▶ Comenzar** (♾️ Modo libre y 📋 Niveles dentro de ☰ Pausa), 👤 Iniciar sesión, pantalla de Modo libre, mapa armado con el mundo oculto, pausa estándar y fin de nivel sobre el tablero (6). Ningún `b-gris` en menús ni `velo` oscuro propio: las pantallas de menú usan `.pant-menu` y la ayuda («Cómo se juega») la ventana `.pausa-*` con «Entendido».
 2. **Puntos revisados.** El Modo libre no da puntos de perfil (7.2). Cada nivel da **1 punto al perfil, solo la primera vez** que se pasa (sección 12; `encolarNivel()` de `compartido/cola-puntos.js`), con tope por envío (`MAX_PUNTOS_POR_ENVIO` = 1000 en `jugador.js` y `cola-puntos.js`, igual que las reglas de Firestore). Se comprueba que no hay forma de repetir algo sin límite y que sume.
 3. **Niveles completos y comprobados:** los 22 600 (o los que el juego declare) generados **después** de los estándares (sección 10), con su verificador en consola (`verificar-<juego>.mjs`, «Todo cumple»). Si el reparto de dificultad se aparta de la sección 8, el README del juego lo explica (Slither: 50/40/10 → 25/35/40).
 4. **Progreso local primero** con `conectar()` y puntos pendientes con `encolarPuntos()`; `jugador.js` y `progreso.js` se cargan con `import()` y `try/catch` para que el juego abra sin internet.
@@ -294,7 +308,7 @@ Hay **tres** cosas distintas y no se mezclan:
 
 ## 13. Inicio con mapa (estándar «estilo Deslizante», 23 nov 2026)
 
-Referencia: **Puzle deslizante** (`5deslizante/index-5deslizante.html`, `juego-5deslizante.js`). Se aplica **cuando se pide** («pon el inicio con mapa», «inicio estilo Deslizante») a juegos **por niveles con el mapa solo de países** (sección A-bis). Estilos compartidos: bloque «INICIO CON MAPA» al final de `compartido/inmersivo.css`. El mapa lo dibuja `compartido/mapa-niveles.js` con `unPais: true`. **Desde el 27 nov 2026 este inicio ya NO tiene pantalla de inicio** (13.1 y 13.2): la referencia del flujo nuevo es **Buscaminas** (`buscaminas/index-buscaminas.html`, `juego-buscaminas.js`); Puzle deslizante y Agua se migran después. **Referencia de uso directo de las clases compartidas** (sin CSS copiado al HTML): **Agua** (`agua/index-agua.html`, `juego-agua.js`); un juego nuevo parte de ahí.
+Referencia: **Puzle deslizante** (`5deslizante/index-5deslizante.html`, `juego-5deslizante.js`). Se aplica **cuando se pide** («pon el inicio con mapa», «inicio estilo Deslizante») a juegos **por niveles con el mapa solo de países** (sección A-bis). Estilos compartidos: bloque «INICIO CON MAPA» al final de `compartido/inmersivo.css`. El mapa lo dibuja `compartido/mapa-niveles.js` con `unPais: true`. **Desde el 27 nov 2026 este inicio ya NO tiene pantalla de inicio** (13.1 y 13.2): la referencia del flujo nuevo es **Buscaminas** (`buscaminas/index-buscaminas.html`, `juego-buscaminas.js`); Puzle deslizante y Ajedrez ya se migraron (28 nov 2026); Agua y los demás que traigan `#pantalla-inicio` se migran después. **Referencia de uso directo de las clases compartidas** (sin CSS copiado al HTML): **Agua** (`agua/index-agua.html`, `juego-agua.js`); un juego nuevo parte de ahí.
 
 ### 13.1 Flujo de pantallas
 
@@ -315,10 +329,11 @@ Niveles → partida → ganar → celebración de estrellas (13.5) → mapa con 
 
 ### 13.2 Primera pantalla = el mapa (ya no hay pantalla de inicio, 27 nov 2026)
 
+- **Antes del mapa se ve la portada animada del juego (sección 14, ~1,5 s).** No cuenta como «pantalla de inicio»: no tiene botones y se quita sola; el mapa ya está cargándose debajo. Se conserva en todos los juegos.
 - **No se crea** `<div class="pant-menu" id="pantalla-inicio">`, ni la columna `.ini-menu`, ni los botones `btn-inicio-*`. Al cargar, `irA("mapa")`. Se ve el país, sin otra pantalla antes.
 - Los botones de **arriba del mapa** los pone `compartido/mapa-niveles.js` (`.m-acciones`): **🌍 Mapa**, **🗂️ Niveles**, los de `botonesExtra` (aquí **♾️ Modo libre**, `b-morado`) e **ℹ️ Info** (`alInfo`). **«▶ Jugar» / «▶ Continuar»** va en el centro del país. Sus tamaños y colores son los del módulo del mapa: el juego no los redefine.
 - **⚙️ Ajustes** ya no es un botón de pantalla: va en la esquina de arriba a la izquierda, en el lugar del ☰ (13.3), y dentro de los menús de pausa (13.6 y 13.7).
-- Las clases `.pant-menu`, `.modo-grupo`, `.modo-fila`, `.dif-fila`… del bloque «INICIO CON MAPA» de `compartido/inmersivo.css` **siguen en uso** (pantalla del Modo libre, 13.7). Las de la pantalla de inicio (`.ini-menu`, `.ini-libre`, `.ini-jugar`, `.ini-mapa`, `.ini-ajustes`) **ya no las usa ningún juego nuevo**: se borran de `inmersivo.css` cuando Puzle deslizante y Agua se hayan migrado.
+- Las clases `.pant-menu`, `.modo-grupo`, `.modo-fila`, `.dif-fila`… del bloque «INICIO CON MAPA» de `compartido/inmersivo.css` **siguen en uso** (pantalla del Modo libre, 13.7). Las de la pantalla de inicio (`.ini-menu`, `.ini-libre`, `.ini-jugar`, `.ini-mapa`, `.ini-ajustes`) **ya no las usa ningún juego nuevo**: se borran de `inmersivo.css` cuando **ningún** juego tenga ya `#pantalla-inicio` (hoy ya no lo tienen Buscaminas, 2048, Agario, Puzle deslizante ni Ajedrez; pendiente de confirmar: Agua, billar, estacionamiento y solitario). Antes de borrarlas: buscar `ini-menu` y `btn-inicio` en todos los `index-*.html` y `juego-*.js`.
 
 ### 13.3 Botones fijos en esta variante (⚠️ difiere de las secciones 1 y 7)
 
@@ -387,7 +402,31 @@ Al pasar un nivel las estrellas ganadas salen del centro **una tras otra**, vuel
 - El texto «N estrellas» vive en `<body>` (`.cel-txt`, `z-index` 60): se queda ~4,5 s y **desaparece al instante** al empezar otro nivel.
 - `RESPETAR_MOVIMIENTO_REDUCIDO = false` la muestra siempre (en Windows «reducir movimiento» suele estar activo sin querer); con `true` solo se abre el mapa.
 - **Monedas que viajan:** si el nivel dio monedas (solo la primera vez), cuando la última estrella cae en el país salen del **centro del país** tantas monedas como se ganaron (**una por moneda**) y se deslizan una tras otra al chip de monedas de arriba a la derecha; el chip enseña el total de antes y sube de 1 en 1 cuando llega cada una (con un pulso). «Continuar» aparece al llegar la última. Si se salta la celebración, el chip muestra de golpe el total real.
-- Las estrellas son **adorno**: no dan monedas ni puntos (sección 12). Los estilos (`.est`, `.fila-est`, `.cel-*`) todavía viven en `index-5deslizante.html`; **al pedir un segundo juego con estrellas se pasan a `inmersivo.css`** (pendiente).
+- Las estrellas son **adorno**: no dan monedas ni puntos (sección 12). **Desde el 28 nov 2026 la celebración es un módulo compartido: `compartido/celebracion-estrellas.js`** (trae sus propios estilos `.cel-*` y `.est`), y los estilos de las estrellas que se ven fuera de la celebración (`.est`, `.fila-est`, `.est.pop`, `.meta-estrellas`) están **al final de `compartido/inmersivo.css`**. Ya no se copia nada del HTML de Deslizante (que todavía lleva su propia copia).
+
+#### 13.5.1 Receta: conectar la celebración (estrellas + monedas que viajan) en un juego
+
+Referencia: **Buscaminas** (`juego-buscaminas.js`, buscar `crearCelebracion`). Quien retome esto en otra sesión: **no reescribas la animación, solo conéctala**.
+
+**Qué hace cada pieza (y quién es responsable):**
+- **Estrellas que vuelan, texto «N estrellas», país que hace «pop» y monedas que viajan al chip** → `celebracion-estrellas.js`. Los tiempos están en `TIEMPOS` y `RITMO` (ahí se ajustan, para todos los juegos a la vez).
+- **El agua que sube en el país** (jarra que se inclina, chorro y olas) → `compartido/mapa-niveles.js` (`crearAgua`), NO el juego ni la celebración. Para que se vea subir, el juego llama `mapa.abrir(n, true)` (en Buscaminas, `irA("mapa", n, true)`) **después de guardar el nivel como hecho**; el mapa recuerda dónde estaba el agua (`<prefijo>-agua` en `localStorage`) y sube desde ahí.
+- **El chip** `chip chip-monedas` con la moneda dibujada en CSS (`.moneda`, sección 3) → `inmersivo.css`. Cada moneda que vuela es un `<span class="moneda cel-moneda">`.
+
+**Pasos para conectarlo:**
+1. `import { crearCelebracion } from "../compartido/celebracion-estrellas.js";` y que el juego use `mapa-niveles.js` con `unPais: true` (la celebración usa `mapa.retenerContinuar`, `mapa.centroPais` y `mapa.parpadear`).
+2. La función que pinta el chip debe aceptar un valor opcional: `pintarMonedas(valor)` muestra `valor` y, sin valor (o `null`), el **saldo real**. La celebración la usa para enseñar el saldo de antes y subirlo de 1 en 1.
+3. Crear la celebración **justo después de `montarMapa`**: `const cel = crearCelebracion({ mapa, chipMonedas: () => document.getElementById("monedas"), pintarMonedas: (v) => pintarMonedas(v), totalMonedas: saldo });`
+4. **Al ganar, en este orden:** (a) guardar el progreso (nivel hecho, estrellas, monedas); (b) pintar el chip con el saldo real; (c) llamar `cel.celebrar({ estrellas, moradas, monedas, lineas, abrirMapa })`. Si se llama antes de (a) o (b), el chip salta al total nuevo antes de que lleguen las monedas.
+   - `estrellas` y `moradas` con 6 escalones (1 a 3 doradas, 4 a 6 moradas que reemplazan a las doradas): `estrellas = Math.min(escalon, 3)`, `moradas = Math.max(0, escalon - 3)`.
+   - `monedas` = lo ganado **solo si es la primera vez** que se pasa el nivel (si no, 0).
+   - `lineas: ["🏆 ¡Nuevo récord!"]` es opcional. `abrirMapa: () => irA("mapa", n, true)`.
+   - Qué se celebra: la primera vez que se pasa un nivel o cuando sube el escalón de estrellas. Repetir un nivel sin mejorar no celebra (queda el mensaje de victoria).
+5. Al **empezar, reiniciar o salir** de un tablero: `cel.quitar(); cel.quitarTexto();` (corta todo y el chip vuelve al saldo real).
+6. Agregar `compartido/celebracion-estrellas.js` al `ARCHIVOS` del `sw-<carpeta>.js` del juego (y subir su `VERSION`) y confirmar que esté en el `sw.js` del portal.
+7. Dejar una constante `CELEBRAR = true` para poder apagarla sin tocar el resto.
+
+**Fallos típicos:** el chip muestra el total nuevo de golpe (se llamó `celebrar` antes de pintar, o falta `totalMonedas`/`monedasAntes`); la celebración se corta sola (algo llama `nueva()`/`quitar()` mientras corre); el agua no sube (se abrió el mapa antes de guardar el nivel como hecho, o se pasó `alcanzado = false`); las estrellas no se ven en el mapa o en el mensaje (falta el bloque de estrellas en `inmersivo.css`).
 
 ### 13.6 Dentro de un nivel
 
@@ -395,8 +434,9 @@ Al pasar un nivel las estrellas ganadas salen del centro **una tras otra**, vuel
 - **Justo debajo**, tres cuadros azules (`.cuadros-datos`): **Movimientos · Tiempo · Mejor tiempo**, cada uno un poco más oscuro que el anterior. (Otro juego cambia los rótulos pero conserva la forma y los tres tonos.)
 - **El tablero va centrado en la ventana** y en celular vertical ocupa todo el ancho (`--S`). Debajo: título corto («4×4»), estrellas y avisos. **No hay botón 🔄**: se reinicia saliendo y entrando, o con «Repetir» al ganar.
 - **Tocar el botón verde o el 🗺️ abre «¿Salir?»** (`crearMenuPausa`): **▶ Seguir jugando** (verde), **⚙️ Ajustes** (`b-cielo`, con `extras` de `crearMenuPausa`) y **🚪 Salir al mapa** (rojo, ayuda «Se pierde lo avanzado en este tablero.»). Al elegir Ajustes la pausa **no se suelta** (el cronómetro sigue detenido y el tablero oculto) y al cerrarlos vuelve la ventana (`abrirAjustes({ alCerrar })`); por eso `congelar()` ignora la llamada si ya está congelado (`if (estado !== "jugando" || pausadoEn) return;`), o se perdería el momento en que empezó la pausa. Mientras está abierta el cronómetro y los toques se detienen; Esc la abre y la cierra. Salir **no guarda** lo avanzado en esa partida.
-- El cronómetro arranca con el **primer movimiento**. Se guardan dos récords independientes: mejor tiempo y menos movimientos.
-- El fin de nivel (ventana de victoria) cubre el tablero con sus datos y premios y los botones «Siguiente nivel», «Repetir» y «Mapa». ⚠️ Es una ventana **dentro** del tablero, no la `.sobre-tablero` de la sección 6: al migrar otros juegos con este inicio se usa la de la sección 6.
+- El cronómetro arranca con el **primer movimiento**. Se guardan dos récords independientes: mejor tiempo y menos movimientos. (Un juego sin cronómetro, como Agua, usa **cuadros de datos propios** —Cavadas · Llegó · Mejor— y **arranca con el primer toque** en el tablero; el «Mejor» son sus estrellas.)
+- El fin de nivel (ventana de victoria) cubre el tablero con sus datos y premios y los botones «Siguiente nivel», «Repetir» y «Mapa». ⚠️ Es una ventana **dentro** del tablero, no la `.sobre-tablero` de la sección 6: al migrar otros juegos con este inicio se usa la de la sección 6. **Referencia con la sección 6** (`.sobre-tablero`, colocada con `colocarFin()` sobre el rectángulo del tablero; en derrota el botón grande es «Reintentar»): **Agua** (`agua/juego-agua.js`). El tablero de Agua es un `<canvas>` en `nivel-agua.js`: la zona donde cabe la fija el CSS del juego (`--T` arriba y `--B` abajo) y el módulo elige el tamaño de casilla para que quepa.
+- **Puntos del portal en cualquier juego con esta pantalla:** 1 punto por nivel la primera vez que se pasa (`encolarNivel`, sección 12), sin importar estrellas o monedas. Un nivel pasado comprando «Saltar» no da punto (decisión de Agua).
 
 ### 13.7 Modo libre en esta variante
 
@@ -417,7 +457,11 @@ Ventana con el estilo de la pausa (`.pausa-fondo` + `.pausa-panel.aj-panel`, tí
 2. **🗑️ Borrar todo el historial y reiniciar** (`b-rojo`): **solo durante las pruebas**, controlado por una constante (`MOSTRAR_BORRAR_HISTORIAL`) que **debe quedar en `false` antes de publicar un juego nuevo**. Pide confirmar tocando dos veces (el texto cambia a «¿Seguro? Toca otra vez para borrar TODO» durante 5 s), borra este dispositivo y la cuenta y recarga.
 3. **Cerrar** (`b-cielo`, siempre al final, sin icono).
 
-**Recomendado, todavía NO está en Deslizante** (se agrega a la ventana, antes de «Cerrar», cuando se pida): **🌙/☀️ Madera clara/oscura** (`alternarMadera()` de `compartido/fondo-madera.js`; hoy el juego oculta el botón flotante con `data-madera-boton="oculto"` y no tiene otro lugar para cambiarla) y **💾 Copia de seguridad** (`abrirPanelCopias()` de `compartido/almacen.js`).
+**Recomendado, ya está en Buscaminas, Puzle deslizante y Ajedrez** (se agrega a la ventana, antes de «🗑️» y «Cerrar»): **🌙/☀️ Madera clara/oscura** (`alternarMadera()` de `compartido/fondo-madera.js`; el juego oculta el botón flotante con `data-madera-boton="oculto"`, así que Ajustes es el único lugar para cambiarla, y desde el 28 nov la madera **oscura es la de fábrica**: el script del `<head>` es `localStorage.getItem("fondo_madera")!=="clara"`) y **💾 Copia de seguridad** (`abrirPanelCopias()` de `compartido/almacen.js`; si el juego guarda con claves que no terminan en `_v1`, anotarlas en `CLAVES_EXTRA` de `almacen.js`).
+
+**Pausa + Ajustes:** `alAbrir` de la pausa debe ignorar la llamada si el juego ya está en pausa (`if (pausado) return;`), porque al cerrar Ajustes la ventana de pausa se vuelve a abrir y, si no, el tiempo pasado en Ajustes contaría como jugado (Buscaminas lo resuelve en `congelar()`; Puzle deslizante en `alAbrirPausa()`).
+
+**Excepciones documentadas al estándar de este inicio:** el **Ajedrez** tiene **8 dificultades** (no 5) en el Modo libre y en sus partidas (pedido de Polo; los 5 emojis estándar más 🙂 🤨 😤), no lleva chip de monedas ni los tres cuadros de datos (todavía), sí lleva 🔄 y ↩, y su chip de sesión no es tocable (no tiene app propia).
 
 ### 13.9 Instalar solo este juego (opcional por juego)
 
@@ -432,6 +476,7 @@ Cada juego con este inicio puede ofrecer su propia app instalable, separada del 
 
 Se revisa en este orden (si algo no coincide con `compartido/inmersivo.css`, manda el CSS):
 
+0. **Portada animada (sección 14)**: `#portada` con el marcado y el script de 1,5 s al inicio del `<body>`, antes de la navegación y del mapa.
 1. **Madera clara y oscura** (sección 2) y canvas transparentes.
 2. **Navegación 13.3**: 🎮, ☰ y **⚙️** cuadrados con solo icono, ☰ con el comportamiento de la tabla (oculto en la vista principal del mapa, donde **⚙️ se ve en su lugar**; nunca los dos a la vez), `hud-der columna` con `chip chip-sesion` y `chip chip-monedas`, ⛶ abajo a la derecha. Todo con las clases de `inmersivo.css`: no se redefine ninguna en el HTML del juego.
 3. **Primera pantalla 13.2**: el juego **abre directo en el mapa** del país del jugador (México si es nuevo), con «▶ Jugar»/«▶ Continuar» en el centro y 🌍 Mapa, 🗂️ Niveles, ♾️ Modo libre e ℹ️ Info arriba. **No existe `#pantalla-inicio`.**
@@ -443,3 +488,47 @@ Se revisa en este orden (si algo no coincide con `compartido/inmersivo.css`, man
 9. **Probado en celular real**: vertical y horizontal, tablero grande, celebración, instalar (si aplica).
 
 Al migrar un juego que ya tenía menú propio **se conserva su lógica y su progreso** (claves de `localStorage`, `conectar()`, puntos pendientes): solo cambian el arranque (directo al mapa) y el mapa. Se anota en su README qué se cambió y se sube `VERSION` en `sw.js`.
+
+## 14. Portada animada de cada juego (regla del 28 nov 2026)
+
+**Todos los juegos** (con inicio con mapa o con capa «Comenzar») abren mostrando durante **~1,5 s una portada animada** con su nombre, y después aparece lo siguiente (el mapa del país o la capa «▶ Comenzar»). Referencia: **Polo Blocks** (`bloques/index-bloques.html`, bloque `#portada`).
+
+### 14.1 Qué es y qué NO es
+- Es una **presentación**: el letrero «POLO» cae con una animación pequeña y, debajo, **el nombre del juego en cubitos de colores** que caen uno tras otro (hasta 8 letras; si el nombre es más largo, se usa una abreviatura de marca, p. ej. «MINAS»).
+- **No es una pantalla de menú ni de inicio**: sin botones, sin texto de instrucciones, sin sonido, y **se quita sola**. No bloquea el arranque: el juego y el mapa se cargan detrás.
+- Se ve **cada vez que se abre el juego** (al cargar la página), no al volver de un nivel ni al cambiar de pantalla dentro del juego.
+
+### 14.2 Cómo se pone (copiar y cambiar el nombre y el color)
+Es **HTML + un script mínimo en el propio `index-<juego>.html`** (no depende de `juego-<juego>.js` ni de la red) y va **como primer elemento del `<body>`**:
+```html
+<div class="portada" id="portada" role="img" aria-label="Polo Minas" style="--portada-fondo:#2f5d8a">
+  <div class="portada-letrero"><span class="portada-polo" data-t="POLO"><i>POLO</i></span></div>
+  <div class="portada-cubos" aria-hidden="true">
+    <span class="portada-cubo"><i>M</i></span><span class="portada-cubo"><i>I</i></span><span class="portada-cubo"><i>N</i></span><span class="portada-cubo"><i>A</i></span><span class="portada-cubo"><i>S</i></span>
+  </div>
+</div>
+<script>
+  (function () {
+    var p = document.getElementById("portada");
+    if (!p) return;
+    setTimeout(function () { p.classList.add("salir"); }, 1300); // empieza a desvanecerse...
+    setTimeout(function () { p.remove(); }, 1500);               // ...y a los 1,5 s ya no está
+  })();
+</script>
+```
+- Los **estilos y las animaciones** están en `compartido/inmersivo.css` (bloque «PORTADA DE CADA JUEGO»: `.portada`, `.portada-letrero`, `.portada-polo`, `.portada-cubos`, `.portada-cubo`). **El juego no los redefine.** Solo cambia: el texto de los cubitos, el `aria-label` y el color de fondo con `--portada-fondo` (un color de marca del juego; **no** la madera).
+- Va **por encima de todo** (`z-index` más alto que ⛶ y que las ventanas) y se desvanece en 0,2 s. Con «reducir movimiento» activo, las animaciones de entrada se quitan pero la portada se muestra igual el mismo tiempo.
+
+### 14.3 Reglas
+1. **Duración total: 1,5 s** (máximo 2 s). No se alarga ni se puede saltar tocando; tampoco se acorta por internet lento.
+2. **Sin dependencias**: solo HTML y CSS (nada de imágenes externas ni módulos). Si un juego quisiera una imagen propia, va en `imagenes/` y en `ARCHIVOS` de `sw.js`.
+3. **Debe verse en la app instalada solo del juego (13.9)** igual que en el navegador.
+4. **Nombre y colores**: los 6 colores de los cubitos son los de la marca y ya vienen en el CSS (el 7.º y el 8.º repiten el 1.º y el 2.º). No se inventan otros por juego.
+5. No se mezcla con la capa «▶ Comenzar» ni con el mapa: la portada se va primero y **después** aparece lo que toque.
+
+### 14.4 Revisión obligatoria al pedir «portada» en un juego
+1. `#portada` es el primer elemento del `<body>`, con `role="img"` y `aria-label`.
+2. El script de 1,3 s / 1,5 s está en el HTML (no en el JS del juego).
+3. Usa las clases `.portada*` de `inmersivo.css` (no copia el CSS al HTML del juego; Polo Blocks todavía lo trae propio y se migra a las clases compartidas cuando se vuelva a tocar).
+4. Probar: se ve al abrir, se va sola, y detrás ya está cargado el mapa o la capa; recargar con y sin internet; celular vertical y horizontal.
+5. Anotar en el README del juego y subir `VERSION` en `sw.js`.
