@@ -61,9 +61,9 @@ function aplicarConfig() {
 
 const NOMBRES = ["Pepe","Lupita","Chuy","Nacho","Tona","Memo","Paco","Rosa","Beto","Güero","Mapache","Tlacuache","Colibrí","Ajolote","Nopal","Jaguar","Coyote","Quetzal","Churro","Taco","Elote","Mole","Pozole","Tamal","Piñata","Mariachi","Chile","Frijol","Mango","Tejón","Chapulín","Alebrije","Tejocote","Mezcal","Conejo","Venado","Zopilote","Ocelote","Cenzontle","Guajolote","Camote","Jícama","Tuna","Mamey","Chayote","Atole","Birria","Tlayuda","Cajeta","Pulque","Huarache","Sombrero","Tianguis","Tecolote"];
 
-import { encolarPuntos, encolarNivel } from "../compartido/cola-puntos.js"; // encolarPuntos solo lo usa la regla antigua del Modo libre (PUNTOS_LIBRE = false)
-import { crearMenuPausa } from "../compartido/menu-pausa.js";
-import { crearEtapas } from "../compartido/etapas-mapa.js";
+import { encolarPuntos, encolarNivel } from "../compartido/local.js"; // encolarPuntos solo lo usa la regla antigua del Modo libre (PUNTOS_LIBRE = false)
+import { crearMenuPausa } from "../compartido/interfaz.js";
+import { crearEtapas } from "../compartido/datos-mapa.js";
 import { montarMapa } from "../compartido/mapa-niveles.js";
 import { nivelDe, TOTAL, POR_ETAPA, abrev } from "./niveles-1slither.js";
 
@@ -76,7 +76,7 @@ addEventListener("resize", ajustar); ajustar();
 
 const puntaje = (m) => Math.round(m * 10);
 // Progreso: { record, max, hecho } = récord del Juego libre, nivel más alto abierto y más alto terminado. Local primero y sincronizado
-// con la cuenta (compartido/progreso.js); al unir gana el mayor de cada dato. (Antes el récord era un número suelto en «slither_record».)
+// con la cuenta (compartido/nube.js); al unir gana el mayor de cada dato. (Antes el récord era un número suelto en «slither_record».)
 const CLAVE_PROG = "slither_progreso_v1";
 const LIMITE_PROG = 22600;   // tope del PROGRESO guardado (no de los niveles que existen hoy): si luego vuelven los 22 600 niveles, nadie pierde lo que ya pasó
 const HAY_MAPA = true;       // el botón «Niveles» de la pantalla de inicio abre el mapa estándar aunque hoy solo exista el nivel 1
@@ -102,7 +102,7 @@ function guardarProg() {
   if (nube) nube.guardado();
 }
 pintarRecord();
-import("../compartido/progreso.js").then((m) => {
+import("../compartido/nube.js").then((m) => {
   nube = m.conectar(ID, {
     clave: CLAVE_PROG,
     fusionar: unirProg,
@@ -395,7 +395,7 @@ function enviarPerfil() {
   const debe = Math.max(0, Math.floor(maxM / PUNTOS_POR_MASA) - 1) - enviados;
   if (debe <= 0) return 0;
   enviados += debe; encolarPuntos(ID, debe);
-  import("../compartido/progreso.js").then((m) => m.vaciarPuntos()).catch(() => {});
+  import("../compartido/nube.js").then((m) => m.vaciarPuntos()).catch(() => {});
   return debe;
 }
 const tiempoTxt = () => { const seg = Math.round(t - t0); return Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0"); };
@@ -431,7 +431,7 @@ function victoria() {   // llegó a la meta del nivel
   let pts = 0;
   if (primera) {
     prog.hecho = n; pts = 1; encolarNivel(ID); // 1 punto del portal por nivel pasado por primera vez (ESTANDARES-juegos.md, sección 12). Antes: meta ÷ 40 (de 6 a 50)
-    import("../compartido/progreso.js").then((m) => m.vaciarPuntos()).catch(() => {});
+    import("../compartido/nube.js").then((m) => m.vaciarPuntos()).catch(() => {});
   }
   prog.max = Math.max(prog.max, Math.min(TOTAL, n + 1));
   guardarProg();
@@ -513,7 +513,7 @@ $("a-libre").addEventListener("click", () => { mostrar("ajustes", false); irALib
 $("a-info").addEventListener("click", () => { mostrar("ajustes", false); abrirInfo(); });
 $("a-copia").addEventListener("click", () => {
   mostrar("ajustes", false);
-  import("../compartido/almacen.js").then((m) => m.abrirPanelCopias()).catch(() => { const b = $("a-copia"); b.querySelector("span:last-child").textContent = "Sin conexión (ábrelo con internet una vez)"; mostrar("ajustes", true); });
+  import("../compartido/local.js").then((m) => m.abrirPanelCopias()).catch(() => { const b = $("a-copia"); b.querySelector("span:last-child").textContent = "Sin conexión (ábrelo con internet una vez)"; mostrar("ajustes", true); });
 });
 $("jugar").addEventListener("click", () => iniciar());
 $("otra").addEventListener("click", () => iniciar(nivel ? nivel.n : undefined, rapida));
@@ -704,7 +704,7 @@ for (const g of ["dif", "mapa"]) for (let i = 0; i < NUM_OPCIONES[g]; i++) $("op
   pintarOpciones();   // el mundo se arma al darle a Jugar (iniciar compara la combinación)
 });
 // ---------- Sesión: «👤 Iniciar sesión» (arriba a la derecha del menú principal). Se carga con import() para que el menú funcione sin internet ----------
-import("../compartido/jugador.js").then((m) => {
+import("../compartido/nube.js").then((m) => {
   let usuario = null;
   m.alCambiarSesion((u) => {
     usuario = u;

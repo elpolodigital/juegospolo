@@ -5,7 +5,9 @@
 // - Misma estrategia que sw.js: primero la red (así siempre ves la versión nueva) y, sin conexión o si tarda más de 3 s, la copia guardada.
 // - Su caché se llama «app-slither-vN» (NO empieza con «juegos-», para que sw.js del portal no la borre al actualizarse).
 // CUÁNDO SUBIR VERSION: solo si agregas o quitas archivos de la lista de abajo (los archivos que ya están se actualizan solos con la red).
-const VERSION = 3;
+// Versión 5 (29 nov 2026) = el mapa de México pasa a ser la pantalla principal (mapa solo de países con unPais): se agregan compartido/contornos-paises.js y compartido/posiciones-paises.js a la lista (sin ellos, sin internet la silueta del país sale como una gota).
+// Versión 4 (29 nov 2026) = los módulos de compartido/ se fusionaron: local.js (cola-puntos + almacen + configs), nube.js (firebase + jugador + progreso), datos-mapa.js (etapas-mapa + geografia-mapa), interfaz.js (menu-pausa + celebracion-estrellas) y estilos.css (ya trae inmersivo.css).
+const VERSION = 5;
 const CACHE = "app-slither-v" + VERSION;
 const ESPERA_RED = 3000;
 
@@ -14,10 +16,10 @@ const ARCHIVOS = [
   "./", "index-1slither.html", "juego-1slither.js", "niveles-1slither.js", "instalar-1slither.js", "manifest-1slither.webmanifest",
   "iconos-slither/icono-180-1slither.png", "iconos-slither/icono-192-1slither.png", "iconos-slither/icono-512-1slither.png", "iconos-slither/icono-maskable-512-1slither.png",
   "../juegos.js", // jugador.js lo importa (lista EN_DESARROLLO)
-  "../compartido/estilos.css", "../compartido/inmersivo.css",
+  "../compartido/estilos.css", // ya incluye inmersivo.css
   "../compartido/pantalla-completa.js", "../compartido/fondo-madera.js",
-  "../compartido/cola-puntos.js", "../compartido/progreso.js", "../compartido/jugador.js", "../compartido/firebase.js", "../compartido/configs.js",
-  "../compartido/menu-pausa.js", "../compartido/almacen.js", "../compartido/mapa-niveles.js", "../compartido/etapas-mapa.js", "../compartido/geografia-mapa.js",
+  "../compartido/local.js", "../compartido/nube.js", "../compartido/interfaz.js", "../compartido/datos-mapa.js", "../compartido/mapa-niveles.js",
+  "../compartido/contornos-paises.js", "../compartido/posiciones-paises.js",   // siluetas del mapa de países (pesan ~230 KB)
   "../imagenes/fondomaderaclara.webp", "../imagenes/fondomaderaoscura.webp", "../imagenes/slither.webp",
 ];
 // Banderas del mapa (ISO en minúsculas). Se guardan «lo mejor posible»: si alguna falla no se cancela la instalación (se guardan al verlas).
