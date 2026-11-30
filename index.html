@@ -51,9 +51,9 @@
     body { min-height: 100dvh; background: #ffffff; }
     html[data-tema="oscuro"] body { background: radial-gradient(ellipse at 50% 0%, #23252b, #101114 70%) fixed; }
 
-    /* ----- Logo del portal, redondo, lo primero que se ve arriba de todo ----- */
-    .portada { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 10px; }
-    .portada-logo { width: clamp(126px, 36vw, 168px); height: clamp(126px, 36vw, 168px); border-radius: 50%; object-fit: cover; background: #0b0d3d;
+    /* ----- Logo del portal, redondo, lo primero que se ve arriba de todo (OJO: NO llamarlo «portada»: esa clase es la portada animada de los juegos en compartido/estilos.css) ----- */
+    .portal-cabecera { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 10px; }
+    .portal-cabecera-logo { width: clamp(126px, 36vw, 168px); height: clamp(126px, 36vw, 168px); border-radius: 50%; object-fit: cover; background: #0b0d3d;
       border: 4px solid var(--fondo); box-shadow: 0 0 0 3px var(--acento), 0 6px 14px rgba(0,0,0,.25); }
 
     /* ----- Botones grandes de zona (arriba de todo) ----- */
@@ -190,8 +190,8 @@
 </head>
 <body>
   <!-- Logo del portal (foto redonda): imagenes/logo-portal.webp; si no carga, el icono de la app; si tampoco, se oculta -->
-  <div class="portada">
-    <img class="portada-logo" src="imagenes/logo-portal.webp" alt="Portal de Juegos El Polo" width="168" height="168" decoding="async"
+  <div class="portal-cabecera">
+    <img class="portal-cabecera-logo" src="imagenes/logo-portal.webp" alt="Portal de Juegos El Polo" width="168" height="168" decoding="async"
       onerror="if(!this.dataset.f){this.dataset.f=1;this.src='iconos/icono-192.png'}else{this.hidden=true}" />
     <!-- Botón «Descargar para celular»: abajo del logo. Se oculta si el portal ya está instalado (JS de «Agregar a la pantalla de inicio»). -->
     <div class="tel-zona" id="telZona">
