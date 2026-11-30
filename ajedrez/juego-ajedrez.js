@@ -1,7 +1,8 @@
 // PROYECTO: Portal Juegos · Ruta: ajedrez/juego-ajedrez.js
-// Inicio con mapa (ESTANDARES-juegos.md, sección 13, como Puzle deslizante): al abrir se ve UNA SOLA VEZ la pantalla de inicio
-// (♾️ Modo libre · ▶ Jugar · 🗺️ Mapa · ⚙️ Ajustes); de ahí en adelante el «menú principal» es el mapa del país donde va el jugador
-// (compartido/mapa-niveles.js, solo países: 195 × 20 = 3 900 niveles). No hay capa «Comenzar» ni menú de ☰ Pausa.
+// Inicio con mapa SIN pantalla de inicio (ESTANDARES-juegos.md, secciones 13.1 y 13.2; referencia del flujo: buscaminas/juego-buscaminas.js):
+// el juego abre DIRECTO en el mapa del país donde va el jugador, con «▶ Jugar» / «▶ Continuar» en el centro y ♾️ Modo libre, 🌍 Mapa, 🗂️ Niveles e ℹ️ Info arriba
+// (compartido/mapa-niveles.js, solo países: 195 × 20 = 3 900 niveles). El mapa es el único menú principal. ⚙️ Ajustes está en la esquina de arriba a la izquierda,
+// en el lugar del ☰ mientras el ☰ está oculto (vista principal del mapa), y dentro de las ventanas de pausa. No hay capa «Comenzar» ni pantalla de inicio.
 import { INICIO, CABALLO, desdeFEN, legales, hacer, deshacer, enJaque, estadoPartida, clave } from "./logica-ajedrez.js";
 import { mejorJugada } from "./ia-ajedrez.js";
 import { encolarPuntos, encolarNivel, leerCola, guardarCola } from "../compartido/cola-puntos.js";
@@ -11,16 +12,19 @@ import { ETAPAS, CLAVE_MAPA, leerMapa, superarNivel, fusionarMapa, datosNivel } 
 
 // ===== AJUSTES =====
 const ID = "ajedrez";
-// Las 5 dificultades estándar del Modo libre (7.2): 😁 😬 😐 😡 😈.
+// 8 dificultades (EXCEPCIÓN pedida por Polo solo para el Ajedrez: el estándar 7.2 trae 5). Los 5 emojis estándar 😁 😬 😐 😡 😈 están, en ese orden, más 🙂 🤨 😤.
 // prof = profundidad máxima, tiempo = ms máximos por jugada (se juega con lo que alcance a calcular),
-// azar = probabilidad de jugar al azar, ruido = variación de la evaluación, puntos = premio al ganar por primera vez
-// (el orden NO cambia: «ajedrez:ganados» guarda por número 1 a 5 y los niveles 19-21 del mapa usan ia 1, 1 y 2)
+// azar = probabilidad de jugar al azar, ruido = variación de la evaluación, puntos = premio al ganar por primera vez.
+// El número de cada dificultad (1 a 8) es el que usan «ajedrez:ganados» y el campo «ia» de los niveles; los finales del mapa usan ia 3.
 const NIVELES = [
-  { nombre: "Muy fácil", icono: "😁", desc: "Se despista mucho: ideal para aprender.",        prof: 1, tiempo: 300,  azar: 0.45, ruido: 100, puntos: 10 },
-  { nombre: "Fácil",     icono: "😬", desc: "Ya ve algunas capturas, pero falla bastante.",    prof: 1, tiempo: 300,  azar: 0.25, ruido: 60,  puntos: 15 },
-  { nombre: "Normal",    icono: "😐", desc: "Ve capturas simples, pero comete errores.",       prof: 2, tiempo: 600,  azar: 0.12, ruido: 40,  puntos: 20 },
-  { nombre: "Difícil",   icono: "😡", desc: "Juega con táctica y casi no regala nada.",        prof: 4, tiempo: 1800, azar: 0,    ruido: 5,   puntos: 60 },
-  { nombre: "Demoníaco", icono: "😈", desc: "El más fuerte: puede tardar unos segundos.",      prof: 8, tiempo: 3000, azar: 0,    ruido: 0,   puntos: 100 },
+  { nombre: "Muy fácil",   icono: "😁", desc: "Se despista mucho: ideal para aprender.",        prof: 1, tiempo: 300,  azar: 0.45, ruido: 100, puntos: 10 },
+  { nombre: "Fácil",       icono: "🙂", desc: "Ya ve algunas capturas, pero falla bastante.",    prof: 1, tiempo: 300,  azar: 0.25, ruido: 60,  puntos: 15 },
+  { nombre: "Medio",       icono: "😬", desc: "Ve capturas simples, pero comete errores.",       prof: 2, tiempo: 600,  azar: 0.12, ruido: 40,  puntos: 20 },
+  { nombre: "Normal",      icono: "😐", desc: "Casi no regala piezas, pero no ve jugadas largas.", prof: 2, tiempo: 900,  azar: 0.05, ruido: 20,  puntos: 30 },
+  { nombre: "Exigente",    icono: "🤨", desc: "Ve combinaciones cortas y castiga los descuidos.", prof: 3, tiempo: 1200, azar: 0,    ruido: 10,  puntos: 40 },
+  { nombre: "Difícil",     icono: "😡", desc: "Juega con táctica y casi no regala nada.",        prof: 4, tiempo: 1800, azar: 0,    ruido: 5,   puntos: 60 },
+  { nombre: "Muy difícil", icono: "😤", desc: "Calcula más jugadas por delante: hay que pensar.", prof: 6, tiempo: 2400, azar: 0,    ruido: 2,   puntos: 80 },
+  { nombre: "Demoníaco",   icono: "😈", desc: "El más fuerte: puede tardar unos segundos.",      prof: 8, tiempo: 3000, azar: 0,    ruido: 0,   puntos: 100 },
 ];
 const TAM_MAX = 84;        // tamaño máximo de casilla (px)
 // El estándar (7.2) dice que el Modo libre NO da puntos de perfil. El Ajedrez siempre los dio (⭐ y puntos la primera vez que se vence
@@ -30,13 +34,13 @@ const PUNTOS_LIBRE = true;
 // ===================
 
 const GLIFO = { 1: "♟", 2: "♞", 3: "♝", 4: "♜", 5: "♛", 6: "♚" };
-const NOMBRE = { 1: "peón", 2: "caballo", 3: "alfil", 4: "torre", 5: "dama", 6: "rey" };
+const NOMBRE = { 1: "peón", 2: "caballo", 3: "alfil", 4: "torre", 5: "reina", 6: "rey" };
 const FIN = {
   ahogado: "Tablas: rey ahogado.", 50: "Tablas por la regla de las 50 jugadas.",
   material: "Tablas: no hay material para dar mate.", repeticion: "Tablas por repetición de posición.",
 };
 const AYUDA = "Toca una pieza tuya y luego la casilla a donde quieres moverla (los puntos marcan las jugadas posibles). ↩ deshace tu última jugada y 🔄 empieza otra. " +
-  "Los primeros niveles del mapa enseñan una pieza (el rival no mueve); ♾️ Modo libre es ajedrez completo contra la computadora en 5 dificultades.";
+  "Los primeros niveles del mapa enseñan una pieza (el rival no mueve); ♾️ Modo libre es ajedrez completo contra la computadora en 8 dificultades.";
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("es-MX");
@@ -48,14 +52,26 @@ let nivel = nivelGuardado(); // dificultad con la que se juega en el Modo libre
 let jugador = localStorage.getItem(ID + ":color") === "-1" ? -1 : 1;
 let est, pila = [], claves, legs, sel, ult, fin = false, msgFin, resultado, pensando, partida = 0, nube = null, nubeMapa = null, nivelN = 0, nivelD = null, fotos = [];
 let logrado = false;      // ejercicio superado (en los de práctica el jugador puede seguir moviendo después)
-let objetivos = [];       // nivel del caballo: casillas marcadas (sombras) donde hay que ponerlo
-let pantalla = "inicio";  // "inicio" | "juego" | "libre" (opciones del Modo libre) | "niveles" (mapa)
+let objetivos = [];       // niveles de colocar (caballo, reina): casillas marcadas (sombras) donde hay que poner la pieza
+let lineas = new Map();   // nivel de la reina: casilla → «h» | «v» | «d1» | «d2» (las líneas que se dibujan)
+let pantalla = "niveles"; // "niveles" (el mapa, al abrir) | "juego" | "libre" (opciones del Modo libre)
 let enLibre = false;      // true = se está jugando una partida que se empezó desde la pantalla de Modo libre
 let pausada = false, retraso = false;
 let mapaEnPrincipal = true; // ¿el mapa está en su vista principal (la del país)? Ahí el ☰ no se ve: el mapa ES el menú principal
 let reiniciando = false;    // true mientras se borra el historial: la sincronización con la nube no vuelve a traer lo borrado
 
 const sqDe = (s) => "abcdefgh".indexOf(s[0]) + (8 - +s[1]) * 8;   // «e4» → número de casilla (0 = a8, 63 = h1)
+// Niveles de colocar: la pieza del nivel (caballo por defecto) y, para la reina, las 8 líneas y su casilla final
+const piezaColocar = () => (nivelD && nivelD.meta && nivelD.meta.pieza) || CABALLO;
+function rayosDe(c) {   // casillas de las 8 líneas de una reina en c → dirección de la línea
+  const m = new Map(), f0 = c >> 3, c0 = c & 7;
+  for (const [df, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    const cls = df === 0 ? "h" : dc === 0 ? "v" : df * dc < 0 ? "d1" : "d2";
+    for (let f = f0 + df, k = c0 + dc; f >= 0 && f < 8 && k >= 0 && k < 8; f += df, k += dc) m.set(f * 8 + k, cls);
+  }
+  return m;
+}
+const esExtremo = (c, a) => { const f = (a >> 3) + Math.sign((a >> 3) - (c >> 3)), k = (a & 7) + Math.sign((a & 7) - (c & 7)); return f < 0 || f > 7 || k < 0 || k > 7; };   // ¿no hay casilla más allá de a, en esa línea?
 const ganados = () => { try { return JSON.parse(localStorage.getItem(ID + ":ganados")) || {}; } catch (e) { return {}; } };
 
 // ----- Tablero (64 botones, se crean una vez) -----
@@ -99,22 +115,25 @@ function render() {
     if (sq === sel) cls += " sel";
     if (sq === reyJaque) cls += " jaque";
     if (dest.has(sq)) cls += caps.has(sq) ? " dest cap" : " dest";
-    const sombra = colocar && !p && objetivos.includes(sq);   // sombra del caballo: a dónde puede ir
+    const sombra = colocar && !p && objetivos.includes(sq);   // sombra de la pieza: a dónde hay que llevarla
+    const linea = colocar ? lineas.get(sq) : null;           // línea de la reina que pasa por esta casilla
     if (sombra) cls += " sombra";
     b.className = cls;
     b.dataset.sq = sq;
     const nom = "abcdefgh"[c] + (8 - f);
     b.setAttribute("aria-label", nom + (p ? ", " + NOMBRE[Math.abs(p)] + (p > 0 ? " blanco" : " negro") : ""));
     b.innerHTML =
+      (linea ? `<span class="ray r-${linea}"></span>` : "") +
       (d % 8 === 0 ? `<span class="co r">${8 - f}</span>` : "") +
       (d >= 56 ? `<span class="co f">${"abcdefgh"[c]}</span>` : "") +
-      (p ? `<span class="p ${p > 0 ? "bl" : "ng"}">${GLIFO[Math.abs(p)]}\uFE0E</span>` : sombra ? `<span class="p bl som">${GLIFO[CABALLO]}\uFE0E</span>` : "");
+      (p ? `<span class="p ${p > 0 ? "bl" : "ng"}">${GLIFO[Math.abs(p)]}\uFE0E</span>` : sombra ? `<span class="p bl som">${GLIFO[piezaColocar()]}\uFE0E</span>` : "");
   }
   let txt;
   if (fin) txt = msgFin;
   else if (logrado) txt = "✅ ¡Nivel superado! Pasa al siguiente o sigue practicando.";
-  else if (nivelD && nivelD.tuto) txt = "🎯 " + nivelD.obj + (colocar ? " (" + objetivos.filter((s) => est.b[s] === CABALLO).length + " de " + objetivos.length + ")" : "");
+  else if (nivelD && nivelD.tuto) txt = "🎯 " + nivelD.obj + (colocar ? " (" + objetivos.filter((s) => est.b[s] === piezaColocar()).length + " de " + objetivos.length + ")" : "");
   else if (pensando) txt = "Pensando…";
+  else if (nivelD && nivelD.obj) txt = "🎯 " + nivelD.obj + (enJaque(est, est.turno) ? " · ¡jaque!" : "");   // finales: la meta siempre a la vista
   else txt = "Tu turno" + (enJaque(est, est.turno) ? ": ¡jaque!" : "");
   $("estado").textContent = txt;
   $("desc").textContent = nivelD ? nivelD.titulo + ": " + nivelD.txt : NIVELES[nivel - 1].nombre + ": " + NIVELES[nivel - 1].desc;
@@ -147,11 +166,16 @@ function cambiar(fn) {
 // ----- Partida -----
 function nueva() {
   partida++;
-  est = desdeFEN(nivelD && nivelD.tuto ? nivelD.fen : INICIO);
+  est = desdeFEN(nivelD && nivelD.fen ? nivelD.fen : INICIO);
   fotos = []; pila = []; claves = [clave(est)]; sel = null; ult = null; fin = false; msgFin = ""; resultado = ""; pensando = false; retraso = false; logrado = false;
   $("promo").hidden = true;
   $("fin").hidden = true;
-  objetivos = modoColocar() ? legales(est).filter((m) => m.de === sqDe(nivelD.meta.centro)).map((m) => m.a) : [];   // las casillas a las que puede ir el caballo del centro
+  objetivos = []; lineas = new Map();
+  if (modoColocar()) {                                   // las casillas a las que puede ir la pieza del centro (con «extremos», solo el final de cada línea)
+    const c = sqDe(nivelD.meta.centro), meta = nivelD.meta;
+    objetivos = legales(est).filter((m) => m.de === c && (!meta.extremos || esExtremo(c, m.a))).map((m) => m.a);
+    if (meta.lineas) lineas = rayosDe(c);
+  }
   legs = nivelD && nivelD.tuto ? tutoLegales() : legales(est);
   ajustarTam();
   render();
@@ -171,8 +195,14 @@ function jugar(m) {
   ult = m; sel = null;
   $("promo").hidden = true;
   legs = legales(est);
-  const r = estadoPartida(est, legs, claves);
-  if (r) terminar(r);
+  const jaqueMeta = nivelD && nivelD.meta && nivelD.meta.jaque;
+  if (jaqueMeta && est.turno !== jugador && enJaque(est, est.turno)) {   // final sin mate posible (alfil / caballo): la meta es dar jaque
+    fin = true; resultado = "gana"; msgFin = "¡Jaque al rey rival! Nivel superado."; superado();
+  } else {
+    let r = estadoPartida(est, legs, claves);
+    if (r && r.fin === "material" && jaqueMeta) r = null;   // con una sola pieza menor siempre hay «material insuficiente»: aquí no cuenta
+    if (r) terminar(r);
+  }
   render();
   if (fin) mostrarFin();
   else if (est.turno !== jugador) pensar();
@@ -314,12 +344,14 @@ function mostrarFin() {
 }
 
 // ===== Pantallas =====
-// «inicio» (se ve una sola vez) · «niveles» = el mapa (menú principal) · «libre» = opciones del Modo libre · «juego» = una partida (nivel o Modo libre).
-// El ☰ (13.3): oculto en el inicio y en la vista principal del mapa; «Atrás» en las vistas internas del mapa; «Volver al menú principal» en las opciones
-// del Modo libre y en un nivel; «Pausa» en una partida de Modo libre.
+// «niveles» = el mapa (lo primero que se ve y el único menú principal) · «libre» = opciones del Modo libre · «juego» = una partida (nivel o Modo libre).
+// El ☰ (13.3): oculto en la vista principal del mapa, donde ⚙️ Ajustes ocupa su lugar (nunca se ven los dos a la vez); «Atrás» en las vistas internas del mapa;
+// «Volver al menú principal» en las opciones del Modo libre y en un nivel; «Pausa» en una partida de Modo libre.
 function pintarBotonMenu() {
   const enMapa = pantalla === "niveles";
-  btnMenu.hidden = pantalla === "inicio" || (enMapa && mapaEnPrincipal);
+  const sinMenu = enMapa && mapaEnPrincipal;       // vista principal del mapa
+  btnMenu.hidden = sinMenu;
+  $("btn-ajustes").hidden = !sinMenu;
   const texto = enMapa ? "Atrás" : pantalla === "juego" && enLibre ? "Pausa" : "Volver al menú principal";
   btnMenu.title = texto; btnMenu.setAttribute("aria-label", texto);
 }
@@ -332,7 +364,6 @@ function pintarNombre() {
 }
 function mostrar(p, n, alcanzado) {
   pantalla = p;
-  $("inicio").hidden = p !== "inicio";
   zonaJuego.hidden = p !== "juego";
   $("libre").hidden = p !== "libre";
   $("barra-nivel").hidden = p !== "juego";
@@ -405,6 +436,7 @@ const pausaSalir = crearMenuPausa({                // niveles
   textoSalir: "Salir al mapa",
   ayudaSalir: () => (hayAvance() ? "Se pierde lo avanzado en este tablero." : ""),
   puedeAbrir: () => pantalla === "juego" && !enLibre && $("dialogo").hidden,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaSalir.abrir() }) }],   // el ☰ está a la vista: Ajustes va aquí dentro
   alAbrir: alAbrirPausa,
   alContinuar: reanudar,
   alSalir: () => irANiveles(),
@@ -415,6 +447,7 @@ const pausaLibre = crearMenuPausa({                // Modo libre
   textoSalir: "Salir a elegir tablero",
   ayudaSalir: () => (hayAvance() ? "La partida termina. Las dificultades que ya venciste quedan guardadas." : ""),
   puedeAbrir: () => pantalla === "juego" && enLibre && $("dialogo").hidden,
+  extras: () => [{ icono: "⚙️", texto: "Ajustes", clase: "b-cielo", alElegir: () => abrirAjustes({ alCerrar: () => pausaLibre.abrir() }) }],
   alAbrir: alAbrirPausa,
   alContinuar: reanudar,
   alSalir: () => irALibre(),
@@ -457,6 +490,7 @@ const tutoLegales = () => {
   let l = legales(est).filter((m) => est.b[m.a] !== -6);   // en los ejercicios no se captura el rey negro
   if (nivelD.mueven) l = l.filter((m) => nivelD.mueven.includes(Math.abs(est.b[m.de])) && !m.prom && !m.enr);
   if (meta.centro) l = l.filter((m) => m.de === sqDe(meta.centro));
+  if (meta.extremos) l = l.filter((m) => objetivos.includes(m.a));   // reina: solo el final de cada línea
   return l;
 };
 function jugarTuto(m) {
@@ -469,8 +503,8 @@ function jugarTuto(m) {
   let ok = false;
   if (meta.capturaCon) ok = captura && pieza === meta.capturaCon;
   else if (meta.centro) {
-    ok = objetivos.every((s) => est.b[s] === CABALLO);
-    if (!ok) est.b[sqDe(meta.centro)] = CABALLO * jugador;   // aparece otro caballo en el centro para colocarlo en otra sombra
+    ok = objetivos.every((s) => est.b[s] === piezaColocar());
+    if (!ok) est.b[sqDe(meta.centro)] = piezaColocar() * jugador;   // aparece otra pieza en el centro para llevarla a otra casilla marcada
   }
   else if (meta.llegar) ok = m.a === sqDe(meta.llegar);
   else if (meta.coronar) ok = !!m.prom;
@@ -482,7 +516,7 @@ function jugarTuto(m) {
   const primera = ok && !logrado;
   if (ok) {
     logrado = true; resultado = "gana";
-    msgFin = meta.capturaCon ? "¡Muy bien! Capturaste una pieza." : meta.centro ? "¡Muy bien! Llenaste todas las casillas del caballo." : "¡Muy bien! Nivel superado.";
+    msgFin = meta.capturaCon ? "¡Muy bien! Capturaste una pieza." : meta.centro ? "¡Muy bien! Llenaste todas las casillas marcadas." : "¡Muy bien! Nivel superado.";
     if (!meta.capturaCon) fin = true;   // en los ejercicios de práctica el juego sigue abierto para experimentar
     if (primera) superado();
   }
@@ -497,20 +531,13 @@ function superado() {
   if (nuevo) { encolarNivel(ID); enviarPuntos(); }
 }
 
-// ----- Pantalla de inicio (13.2): Jugar = el nivel que toca; si no hay ninguno pasado, abre el mapa en el nivel 1 -----
-$("btn-inicio-libre").addEventListener("click", () => irALibre());
-$("btn-inicio-jugar").addEventListener("click", () => {
-  const h = leerMapa().hecho;
-  if (h === 0) return irANiveles(1);
-  const n = Math.min(ETAPAS.total, h + 1), d = datosNivel(n);
-  if (d) empezarNivel(n, d); else irANiveles(n);   // el siguiente nivel todavía no existe: se abre el mapa en él (muestra 🚧)
-});
-$("btn-inicio-mapa").addEventListener("click", () => irANiveles());
-$("btn-inicio-ajustes").addEventListener("click", () => abrirAjustes());
+$("btn-ajustes").addEventListener("click", () => abrirAjustes());   // ⚙️ de la esquina (solo se ve en la vista principal del mapa)
+addEventListener("keydown", (e) => { if (e.key === "Escape" && pantalla === "libre" && $("dialogo").hidden && !ajustesAbierto) { e.preventDefault(); irANiveles(); } });   // Esc en las opciones del Modo libre = volver al mapa
 
-// ----- ⚙️ Ajustes (13.8): copia de seguridad y, solo mientras el juego esté en EN_DESARROLLO, «Borrar todo el historial» -----
+// ----- ⚙️ Ajustes (13.8): se abren con el ⚙️ de la esquina (vista principal del mapa) o desde ☰ → ⚙️ Ajustes dentro de una partida. Lleva el cambio de madera
+// clara/oscura (el botón flotante 🌙/☀️ está oculto con data-madera-boton="oculto"), la copia de seguridad y, solo mientras el juego esté en EN_DESARROLLO, «Borrar todo el historial».
+// No lleva «📲 Instalar solo este juego»: el Ajedrez todavía no tiene manifest ni service worker propios (13.9). `alCerrar` se llama al cerrar (así la pausa vuelve a abrirse) -----
 // El botón de borrar aparece solo si el id está en EN_DESARROLLO (juegos.js): al pasar el juego a la zona «Juegos» desaparece solo.
-// (🌙/☀️ madera clara/oscura sigue siendo el botón flotante de abajo a la izquierda.)
 let borrarVisible = false;
 import("../juegos.js").then((m) => { borrarVisible = Array.isArray(m.EN_DESARROLLO) && m.EN_DESARROLLO.includes(ID); }).catch(() => {});
 const tope = (p, ms = 8000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("lento")), ms))]);
@@ -532,7 +559,7 @@ async function borrarHistorial() {
   } catch (e) { console.warn("borrar historial (nube):", e.code || e.message); return false; }
 }
 let ajustesAbierto = false;
-function abrirAjustes() {
+function abrirAjustes({ alCerrar } = {}) {
   if (ajustesAbierto) return;
   ajustesAbierto = true;
   const foco = document.activeElement;
@@ -548,6 +575,7 @@ function abrirAjustes() {
   function cerrar() {
     fondo.remove(); removeEventListener("keydown", tecla, true); ajustesAbierto = false;
     try { if (foco && foco.focus) foco.focus({ preventScroll: true }); } catch (e) {}
+    if (alCerrar) alCerrar();
   }
   addEventListener("keydown", tecla, true);
   fondo.addEventListener("click", (e) => { if (e.target === fondo && !ocupado) cerrar(); });
@@ -559,6 +587,11 @@ function abrirAjustes() {
     lista.appendChild(b);
     return b;
   };
+  const oscura = () => document.documentElement.classList.contains("oscura");   // 🌙/☀️ madera clara u oscura (alternarMadera de compartido/fondo-madera.js)
+  const rotular = (b) => { b.firstChild.textContent = oscura() ? "☀️" : "🌙"; b.lastChild.textContent = oscura() ? "Madera clara" : "Madera oscura"; };
+  const bMadera = opcion("", "", "b-oro", () => import("../compartido/fondo-madera.js").then((m) => { m.alternarMadera(); rotular(bMadera); }).catch(() => {}));
+  bMadera.insertBefore(el("span", "b-ico"), bMadera.firstChild);
+  rotular(bMadera);
   opcion("💾", "Copia de seguridad", "b-azul", () => {
     cerrar();
     import("../compartido/almacen.js").then((m) => m.abrirPanelCopias()).catch(() => preguntar("No se pudo abrir la copia de seguridad.", null, { si: "Entendido", no: null }));
@@ -588,25 +621,14 @@ function abrirAjustes() {
   try { lista.querySelector("button").focus({ preventScroll: true }); } catch (e) {}
 }
 
-// ----- Sesión (arriba a la derecha, chip tocable). jugador.js se carga aparte para que el juego funcione sin internet -----
-let sesion = null, usuario = null;
-const chipSesion = $("sesion");
-function pintarSesion() {
-  chipSesion.textContent = usuario ? (usuario.displayName || "Jugador") : "👤 Iniciar sesión";
-  chipSesion.title = usuario ? "Cerrar sesión" : "Iniciar sesión con Google";
-}
-async function tocarSesion() {
-  if (!sesion) return preguntar("Necesitas internet para iniciar sesión.", null, { si: "Entendido", no: null });
-  if (usuario) return preguntar("¿Cerrar la sesión de " + (usuario.displayName || "esta cuenta") + "?", () => sesion.salir(), { si: "Cerrar sesión", no: "Cancelar" });
-  try { await sesion.entrar(); } catch (e) { preguntar("No se pudo iniciar sesión. Intenta de nuevo.", null, { si: "Entendido", no: null }); }
-}
-chipSesion.addEventListener("click", tocarSesion);
-chipSesion.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tocarSesion(); } });
-pintarSesion();
-import("../compartido/jugador.js").then((m) => { sesion = m; m.alCambiarSesion((u) => { usuario = u; pintarSesion(); }); }).catch(() => {});
+// ----- Sesión (arriba a la derecha, chip estándar «chip chip-sesion»: «Sin sesión» o el nombre). Iniciar sesión se hace en el portal; jugador.js se carga aparte para que el juego funcione sin internet -----
+$("sesion").textContent = "Sin sesión";
+import("../compartido/jugador.js").then(({ alCambiarSesion }) =>
+  alCambiarSesion((u) => { $("sesion").textContent = u ? (u.displayName || "Jugador") : "Sin sesión"; })
+).catch(() => {});
 
-// ----- Arranque: pantalla de inicio (una sola vez) -----
-mostrar("inicio");
+// ----- Arranque: directo al mapa (el país donde va el jugador; México si es nuevo), con «▶ Jugar» o «▶ Continuar» en el centro -----
+irANiveles();
 
 // Sincroniza los niveles vencidos (⭐) y el progreso del mapa con la cuenta de Google: lo más alto de cada lado cuenta.
 import("../compartido/progreso.js").then((m) => {

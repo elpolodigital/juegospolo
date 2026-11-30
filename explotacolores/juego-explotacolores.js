@@ -18,7 +18,8 @@ const ID = "explotacolores", CLAVE = "explotacolores_progreso_v1", CLAVE_LIBRE =
 const TIEMPO_INICIAL = 15;      // segundos con los que empiezas; el reloj no corre hasta tu primer toque
 const TIEMPO_MAX = 30;          // lo máximo que se puede acumular (la barra se ve llena con esto)
 const SEG_BASE = 0.2;           // al romper un grupo ganas  SEG_BASE + SEG_POR_BLOQUE × (bloques del grupo)  segundos…
-const SEG_POR_BLOQUE = 0.05;    // …(de 3 → +0,35 s · de 10 → +0,7 s · de 20 → +1,2 s): el tiempo sube «poquito a poquito»
+const SEG_POR_BLOQUE = 0.05;    // …(de 3 → +0,35 s · de 10 → +0,7 s) pero nunca más de SEG_MAX por toque: así un grupo enorme no regala tiempo sin límite
+const SEG_MAX = 0.9;
 // ----- 🔥 Zona de fuego: muchos puntos muy rápido = llamas alrededor de la pantalla y puntos ×2 -----
 const FUEGO_PUNTOS = 2000;      // se enciende al juntar esta cantidad de puntos (sin contar el ×2)…
 const FUEGO_VENTANA = 5;        // …en esta cantidad de segundos de juego
@@ -415,7 +416,7 @@ lienzo.addEventListener("pointerdown", (e) => {
   actualizarFuego();                                          // este toque ya cuenta para encender la zona de fuego (y entonces también se dobla)
   const p = base * (fuego ? FUEGO_X : 1);
   puntos += p;
-  tiempo = Math.min(TIEMPO_MAX, tiempo + SEG_BASE + SEG_POR_BLOQUE * g.length);   // romper bloques suma tiempo, poquito a poquito
+  tiempo = Math.min(TIEMPO_MAX, tiempo + Math.min(SEG_MAX, SEG_BASE + SEG_POR_BLOQUE * g.length));   // romper bloques suma tiempo, poquito a poquito
   pops.push({ x: (c + .5) * cel, y: py * cel, t: 0, txt: "+" + p, fuego });
   quitarGrupo(t, g, dif.colores);
   jug = tamanosJugables(t);

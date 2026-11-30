@@ -1,14 +1,14 @@
 <!doctype html>
 <!-- PROYECTO: Portal Juegos · Ruta: ajedrez/index-ajedrez.html -->
-<!-- Inicio con mapa (ESTANDARES-juegos.md, sección 13): pantalla de inicio (Modo libre · Jugar · Mapa · Ajustes), el mapa de países es el menú principal.
-     Los estilos de navegación, inicio, barra del nivel y Modo libre vienen de compartido/inmersivo.css (bloque «INICIO CON MAPA»). -->
+<!-- Inicio con mapa SIN pantalla de inicio (ESTANDARES-juegos.md, secciones 13.1 y 13.2): el juego abre directo en el mapa de países, que es el único menú principal.
+     Navegación, chips de sesión, barra del nivel y Modo libre usan las clases de compartido/inmersivo.css (bloque «INICIO CON MAPA»). -->
 <html lang="es" class="inmersivo">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Ajedrez</title>
   <meta name="theme-color" content="#d9a866" />
-  <script>try{if(localStorage.getItem("fondo_madera")==="oscura")document.documentElement.classList.add("oscura")}catch(e){}</script>
+  <script>try{if(localStorage.getItem("fondo_madera")!=="clara")document.documentElement.classList.add("oscura")}catch(e){}</script>
   <link rel="stylesheet" href="../compartido/estilos.css" />
   <link rel="stylesheet" href="../compartido/inmersivo.css" />
   <style>
@@ -29,6 +29,12 @@
     .cas.sel::before { background: rgba(255, 213, 74, .8); }
     .cas.sombra::before { background: rgba(255, 213, 74, .28); }   /* nivel del caballo: casillas donde hay que ponerlo */
     .som { opacity: .4; }
+    /* Nivel de la reina: líneas que muestran hacia dónde puede viajar (un trozo por casilla; las diagonales van de esquina a esquina) */
+    .ray { position: absolute; z-index: 0; pointer-events: none; border-radius: 2px; background: rgba(255, 213, 74, .75); box-shadow: 0 0 0 1px rgba(70, 45, 10, .3); }
+    .r-h { left: 0; right: 0; top: calc(50% - var(--t) * .05); height: calc(var(--t) * .1); }
+    .r-v { top: 0; bottom: 0; left: calc(50% - var(--t) * .05); width: calc(var(--t) * .1); }
+    .r-d1, .r-d2 { left: -20.7%; width: 141.4%; top: calc(50% - var(--t) * .05); height: calc(var(--t) * .1); }
+    .r-d1 { transform: rotate(-45deg); } .r-d2 { transform: rotate(45deg); }
     .cas.jaque::before { background: radial-gradient(circle, rgba(231, 60, 80, .95) 0, rgba(231, 60, 80, 0) 72%); }
     .cas.dest::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(20, 30, 45, .38); }
     .cas.dest.cap::after { width: 86%; height: 86%; background: none; border: calc(var(--t) * .08) solid rgba(20, 30, 45, .38); }
@@ -42,8 +48,6 @@
     #promo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; display: flex; gap: 10px; padding: 10px; border-radius: 16px; background: rgba(15, 16, 19, .9); box-shadow: 0 8px 24px rgba(0,0,0,.6); }
     #promo[hidden] { display: none; }
     #promo .b3d { --t: 56px; font-size: 2rem; font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; }
-    /* Chip de sesión (arriba a la derecha, en columna): tocable para iniciar o cerrar sesión; el nombre largo se recorta con «…» */
-    #sesion { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 30px; cursor: pointer; }
     /* ventanas de aviso / Info / confirmar: mismo estilo que la pausa (.pausa-*), sin velo propio */
     #dialogo { z-index: 110; }
     #dialogo p { margin: 0 0 14px; line-height: 1.4; font-size: 1rem; }
@@ -64,30 +68,21 @@
     }
   </style>
 </head>
-<body class="inmersivo" data-pantalla-auto>
-  <!-- Navegación cuadrada (13.3): 🎮 siempre; ☰ oculto en el inicio y en la vista principal del mapa -->
+<body class="inmersivo" data-pantalla-auto data-madera-boton="oculto"> <!-- oculto: sin el 🌙/☀️ flotante; el cambio de madera está en ⚙️ Ajustes -->
+  <!-- Navegación cuadrada (13.3): 🎮 siempre; ☰ fuera de la vista principal del mapa; ⚙️ Ajustes SOLO cuando el ☰ está oculto (ocupa su lugar) -->
   <nav class="nav-juego cuadrada" aria-label="Navegación">
     <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
     <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+    <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes" hidden><span class="b-ico">⚙️</span></button>
   </nav>
   <div class="hud hud-der columna">
-    <span class="chip" id="sesion" role="button" tabindex="0" title="Iniciar sesión con Google"></span>
+    <span class="chip chip-sesion" id="sesion"></span>
   </div>
 
   <!-- Dentro de un nivel o de una partida libre: 🗺️ + botón verde con el nombre (al tocarlo pregunta si quieres salir) -->
   <div class="barra-nivel" id="barra-nivel" hidden>
     <button class="b3d b-azul btn-mapa" id="btn-mapa-juego" type="button" title="Mapa" aria-label="Mapa"><span class="b-ico">🗺️</span></button>
     <button class="b3d txt b-verde nombre" id="barra-juego" type="button"><span id="nombre-nivel"></span></button>
-  </div>
-
-  <!-- Pantalla de inicio (13.2): se ve UNA vez al abrir el juego; después el menú principal es el mapa -->
-  <div class="pant-menu" id="inicio" hidden>
-    <div class="ini-menu">
-      <button class="b3d txt b-morado ini-libre" id="btn-inicio-libre" type="button"><span class="b-ico">♾️</span><span>Modo libre</span></button>
-      <button class="b3d txt b-verde ini-jugar" id="btn-inicio-jugar" type="button"><span class="b-ico">▶</span><span>Jugar</span></button>
-      <button class="b3d txt b-azul ini-mapa" id="btn-inicio-mapa" type="button"><span class="b-ico">🗺️</span><span>Mapa</span></button>
-      <button class="b3d txt b-cielo ini-ajustes" id="btn-inicio-ajustes" type="button"><span class="b-ico">⚙️</span><span>Ajustes</span></button>
-    </div>
   </div>
 
   <!-- El juego -->

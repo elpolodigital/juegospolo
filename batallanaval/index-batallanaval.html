@@ -1,5 +1,7 @@
 <!doctype html>
-<!-- Ruta: batallanaval/index-batallanaval.html -->
+<!-- Ruta: batallanaval/index-batallanaval.html
+     Inicio con mapa SIN pantalla de inicio (ESTANDARES-juegos.md, sección 13, versión del 27 nov 2026): el juego abre directo en el mapa. Todos los botones y pantallas usan las clases de compartido/inmersivo.css:
+     nav.cuadrada · hud-der.columna · pant-menu + ini-menu · modo-grupo/modo-fila/dif-fila/libre-* · pausa-* + aj-panel. Aquí solo van los estilos propios del juego (flota, aviso, info). -->
 <html lang="es" class="inmersivo">
 <head>
   <meta charset="utf-8" />
@@ -10,40 +12,97 @@
   <link rel="stylesheet" href="../compartido/estilos.css" />
   <link rel="stylesheet" href="../compartido/inmersivo.css" />
   <style>
-    /* Pantalla «Partida libre»: misma madera y mismos márgenes que el mapa (zonas reservadas de los botones fijos) */
-    .bn-raiz { position: fixed; inset: 0; z-index: 5; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
-      padding: max(8px, env(safe-area-inset-top)) max(160px, env(safe-area-inset-right)) 14px max(160px, env(safe-area-inset-left));
-      color: var(--txt-fondo, #4a2a10); font-family: system-ui, sans-serif;
-      background: url("../imagenes/fondomaderaclara.webp") center / cover no-repeat, #d9a866; }
-    html.oscura .bn-raiz { background: url("../imagenes/fondomaderaoscura.webp") center / cover no-repeat, #1d2024; }
-    @media (max-aspect-ratio: 1/1) { .bn-raiz { padding: calc(104px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(66px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); } }
-    .bn-col { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; text-align: center; }
-    .bn-col h2 { margin: 0; font-size: 1.35rem; text-shadow: var(--sombra-txt); }
-    .bn-col h3 { margin: 6px 0 0; font-size: 1rem; text-shadow: var(--sombra-txt); }
-    .bn-nota { margin: 0; font-size: .82rem; line-height: 1.35; color: var(--txt-fondo-suave, #6b4423); }
-    .bn-fila { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
-    .bn-fila .b3d.txt { --t: 42px; font-size: 15px; }
-    /* Resumen de la flota: panel oscuro legible sobre cualquier madera */
-    .bn-flota { padding: 10px 12px; text-align: left; color: #f1f2f4; background: rgba(10, 10, 12, .8); border: 2px solid #121316; border-radius: 16px; box-shadow: 0 4px 0 #0c0d0f, 0 8px 16px rgba(0, 0, 0, .4); }
-    .bn-flota p { margin: 0 0 6px; font-size: .85rem; }
+    /* Resumen de la flota (Modo libre): panel oscuro legible sobre cualquier madera */
+    .bn-flota { flex: none; width: min(100%, 520px); padding: 10px 12px; text-align: left; color: #f1f2f4; text-shadow: none; background: rgba(10, 10, 12, .8); border: 2px solid #121316; border-radius: 16px; box-shadow: 0 4px 0 #0c0d0f, 0 8px 16px rgba(0, 0, 0, .4); }
+    .bn-flota p { margin: 0 0 6px; max-width: none; font-size: .85rem; color: #f1f2f4; }
     .bn-barco { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: .82rem; }
     .bn-casillas { display: flex; gap: 2px; flex: none; }
     .bn-casillas i { display: block; width: 12px; height: 12px; background: #8ccdf5; border: 1px solid #1f78c8; border-radius: 2px; }
     .bn-barco b { margin-left: auto; font-weight: 800; color: #ffd36b; }
-    .bn-comenzar { display: flex; justify-content: center; margin-top: 4px; }
-    #bn-aviso { min-height: 1.2em; font-size: .85rem; font-weight: 700; color: var(--txt-fondo, #4a2a10); }
-    .bn-toast { position: fixed; z-index: 9; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(92vw, 420px); padding: 10px 16px; font-size: .9rem; font-weight: 700; text-align: center; color: #fff; background: rgba(10, 10, 12, .88); border: 2px solid #121316; border-radius: 14px; box-shadow: 0 4px 0 #0c0d0f; pointer-events: none; }
-    .hud-der { z-index: 6; } /* por encima de la pantalla del mapa (z-index 5) */
+    /* Aviso corto flotante y ventana de «Cómo se juega» */
+    .bn-toast { position: fixed; z-index: 2147481000; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(92vw, 420px); padding: 10px 16px; font-size: .9rem; font-weight: 700; text-align: center; color: #fff; background: rgba(10, 10, 12, .88); border: 2px solid #121316; border-radius: 14px; box-shadow: 0 4px 0 #0c0d0f; pointer-events: none; }
+    .bn-toast[hidden] { display: none; }
     .bn-info-texto { margin: 0 0 10px; font-size: .9rem; line-height: 1.4; text-align: left; }
+
+    /* ----- Partida: tableros, mensajes y controles. La barra de arriba (.barra-nivel) y los tres cuadros (.cuadros-datos) vienen de inmersivo.css ----- */
+    .bn-juego { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; pointer-events: none;
+      padding: calc(max(8px, env(safe-area-inset-top)) + 132px) max(10px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+    .bn-juego[hidden] { display: none; }
+    .bn-juego > * { pointer-events: auto; }
+    @media (max-width: 639px) { .bn-juego { padding-top: calc(max(8px, env(safe-area-inset-top)) + 180px); } }
+    .bn-zona { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .bn-panel { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .bn-zona.una .bn-panel:not(.activo) { display: none; }
+    .bn-panel-t { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 10px; font-size: .85rem; color: #fff; background: rgba(10, 10, 12, .78); border: 2px solid #121316; border-radius: 12px; box-shadow: 0 3px 0 #0c0d0f; }
+    .bn-panel-i { font-size: .75rem; color: #cfd3da; white-space: nowrap; }
+    .bn-panel.bn-turno .bn-panel-t { color: #4a2a00; background: linear-gradient(#fff08c, #ffb020); border-color: #a85d00; box-shadow: 0 3px 0 #a85d00; }
+    .bn-panel.bn-turno .bn-panel-i { color: #6b3b00; }
+    .bn-lienzo { position: relative; flex: 1; min-height: 90px; }
+    .bn-zoom { position: absolute; right: 6px; bottom: 6px; z-index: 2; display: flex; flex-direction: column; gap: 6px; }
+    .bn-zoom .b3d { --t: 32px; font-size: 17px; border-radius: 10px; }
+    .bn-mensaje { flex: none; margin-top: 6px; min-height: 2.5em; text-align: center; line-height: 1.25; font-size: .92rem; font-weight: 800; color: var(--txt-fondo, #4a2a10); text-shadow: var(--sombra-txt); }
+    .bn-mensaje .bn-m2 { font-size: .8rem; font-weight: 600; color: var(--txt-fondo-suave, #6b4423); }
+    .bn-controles { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 42px; margin: 8px 54px 0; }
+    .bn-controles .b3d.txt { --t: 42px; font-size: 15px; }
+    .b3d.alerta { animation: bn-alerta .9s ease-in-out infinite; }
+    @keyframes bn-alerta { 50% { filter: brightness(1.4) saturate(1.3); } }
+    /* Celular horizontal bajo: mensajes y botones a la izquierda (debajo de la barra y los cuadros) y los tableros a la derecha */
+    @media (orientation: landscape) and (max-height: 560px) {
+      .bn-juego { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px 10px;
+        padding: calc(max(8px, env(safe-area-inset-top)) + 40px) max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(56px + env(safe-area-inset-left, 0px)); }
+      .bn-zona { grid-column: 2; grid-row: 1 / 3; }
+      .bn-mensaje { grid-column: 1; grid-row: 1; align-self: end; margin: 0; min-height: 0; text-align: left; font-size: .74rem; }
+      .bn-mensaje .bn-m2 { font-size: .68rem; }
+      .bn-controles { grid-column: 1; grid-row: 2; justify-content: flex-start; margin: 0 0 54px; }
+      .bn-controles .b3d.txt { --t: 38px; font-size: 13px; padding: 0 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .b3d.alerta { animation: none; outline: 3px solid #fff; } }
   </style>
 </head>
 <body class="inmersivo">
-  <nav class="nav-juego" aria-label="Navegación">
-    <a class="b3d txt b-azuloscuro" href="../" title="Volver al portal de juegos"><span class="b-ico">🎮</span> Juegos</a>
-    <button class="b3d txt b-gris" id="btn-menu" type="button" title="Menú principal" hidden><span class="b-ico">☰</span> Menú principal</button>
+  <!-- Navegación estándar 13.3: 🎮, ☰ y ⚙️ cuadrados, solo icono. En la vista principal del mapa el ☰ se oculta y ⚙️ ocupa su lugar (nunca se ven los dos a la vez) -->
+  <nav class="nav-juego cuadrada" aria-label="Navegación">
+    <a class="b3d chico b-azuloscuro" id="btn-portal" href="../" title="Juegos: volver al portal" aria-label="Juegos: volver al portal"><span class="b-ico">🎮</span></a>
+    <button class="b3d chico b-verdeclaro" id="btn-menu" type="button" title="Volver al menú principal" aria-label="Volver al menú principal" hidden><span class="b-ico">☰</span></button>
+    <button class="b3d chico b-cielo" id="btn-ajustes" type="button" title="Ajustes" aria-label="Ajustes"><span class="b-ico">⚙️</span></button>
   </nav>
 
-  <div class="hud hud-der"><span class="chip chip-monedas" title="Monedas"><span class="moneda"></span><span id="monedas-n">0</span></span></div>
+  <!-- Arriba a la derecha, en columna: sesión y, debajo, monedas -->
+  <div class="hud hud-der columna">
+    <span class="chip chip-sesion" id="sesion">Sin sesión</span>
+    <span class="chip chip-monedas" id="monedas" title="Monedas"><span class="moneda"></span><span id="monedas-n">0</span></span>
+  </div>
+
+  <!-- Modo libre 13.7: Dificultad (5 emojis) · Tablero · flota · nota · récord · Jugar -->
+  <div class="pant-menu" id="pantalla-libre" hidden>
+    <h2>♾️ Modo libre</h2>
+    <p class="modo-grupo">Dificultad</p>
+    <div class="modo-fila dif-fila" id="dif-fila" role="group" aria-label="Dificultad del rival"></div>
+    <p class="dif-nombre" id="dif-nombre"></p>
+    <p class="modo-grupo">Tablero</p>
+    <div class="modo-fila" id="tam-fila" role="group" aria-label="Tamaño del tablero"></div>
+    <div class="bn-flota" id="bn-flota"></div>
+    <p class="libre-nota" id="nota-libre"></p>
+    <p class="libre-record" id="libre-record"></p>
+    <div class="libre-jugar">
+      <button class="b3d txt grande b-verde" id="btn-libre-jugar" type="button"><span class="b-ico">▶</span> Jugar</button>
+    </div>
+  </div>
+
+  <!-- Partida 13.6: botón verde con el nombre (abre la pausa); el chip de monedas se mueve aquí desde el hud -->
+  <div class="barra-nivel" id="barra-nivel" hidden>
+    <button class="b3d txt b-verde nombre" id="barra-nombre" type="button" title="Pausa" aria-label="Pausa"><span id="nombre-partida"></span></button>
+  </div>
+  <div class="cuadros-datos" id="cuadros-datos" hidden>
+    <div>Tiradas<b id="dato-tiradas">0</b></div>
+    <div>Precisión<b id="dato-precision">–</b></div>
+    <div>Barcos rivales<b id="dato-rivales">0</b></div>
+  </div>
+  <div class="bn-juego" id="pantalla-juego" hidden>
+    <div class="bn-zona" id="bn-zona"></div>
+    <div class="bn-mensaje" id="bn-mensaje" role="status" aria-live="polite"></div>
+    <div class="bn-controles" id="bn-controles"></div>
+  </div>
 
   <script type="module" src="./juego-batallanaval.js"></script>
   <script type="module" src="../compartido/fondo-madera.js"></script>

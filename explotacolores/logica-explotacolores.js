@@ -7,12 +7,17 @@ export const COLUMNAS = 15;
 export const FILAS = 8;
 export const MIN_GRUPO = 3;                 // desde 3 bloques del mismo color juntos (arriba/abajo/izquierda/derecha) se pueden quitar; una PAREJA no se puede tocar (es el estorbo del juego)
 export const MIN_JUNTOS = 2;                // pero casi nunca debe haber un bloque SOLO: siempre al menos de a dos (quitarSolitarios)
-// COLORES CON CÚMULOS (medido con una simulación de 400 jugadas por dificultad en un tablero de 15×8, jugando al azar y jugando siempre el grupo más grande):
-// 0 bloques sueltos; 8–14 % de los bloques en parejas (que NO se pueden tocar: el estorbo del juego); unos 10–12 grupos jugables a la vez; con 7 colores
-// el grupo más grande mide ~18–25 y más de la mitad de los bloques están en cúmulos de 6 o más (con menos colores, más grandes todavía).
-// PEGAR = probabilidad de que un bloque nuevo copie el color de su vecino de grupo más grande (más = cúmulos más grandes). CUMULO.max = tamaño desde el que un
-// cúmulo deja de atraer bloques (evita un solo cúmulo gigante). Si se baja PEGAR salen más parejas; si se sube, más bloques en cúmulos grandes.
-export const PEGAR = { 3: 0.7, 4: 0.7, 5: 0.7, 6: 0.7, 7: 0.7 };
+// COLORES Y DIFICULTAD DEL TABLERO. Tres palancas, una por número de colores (3 a 7), que deciden qué tan grandes salen los grupos de un mismo color:
+//   EVITAR  probabilidad de que un bloque nuevo tome un color que NINGÚN vecino tiene (rompe cúmulos: más parejas —que no se pueden tocar— y grupos chicos). Más = más difícil.
+//   PEGAR   probabilidad de que un bloque nuevo copie el color de su vecino de grupo más grande (hace cúmulos). Más = más fácil.
+//   CUMULO  tope duro: un bloque nuevo nunca forma un grupo mayor que esto (evita un solo cúmulo gigante).
+//   UNIR    cómo se une un bloque que quedó SOLO: "menor" = al vecino de grupo más chico (parejas y grupos chicos), "mayor" = al más grande, "azar".
+// Siempre: casi 0 bloques solos (quitarSolitarios). Con 3 colores casi no se puede bajar más: con tan pocos colores el azar ya junta bloques.
+// Medido con una simulación (500 jugadas por dificultad, jugando siempre el grupo más grande, como un jugador rápido; ver README): tamaño medio del grupo que toca
+// ANTES → AHORA:  3 colores 33 → 25 · 4: 27 → 15 · 5: 22 → 11 · 6: 20 → 9 · 7: 18 → 8. Para NO perder tiempo hacen falta (toques/s) 0,5–0,9 → 1,1–1,7 y para la zona de fuego 1,2–2,2 → 1,6–4,9.
+export const EVITAR = { 3: 0.2, 4: 0, 5: 0, 6: 0, 7: 0 };
+export const PEGAR = { 3: 0.55, 4: 0.35, 5: 0.15, 6: 0.15, 7: 0.15 };
+export const CUMULO = { 3: 16, 4: 12, 5: 16, 6: 16, 7: 12 };
 export const DIFICULTADES = [               // en Modo libre: más colores = grupos más difíciles de encontrar. Las 5 estándar (ESTANDARES-juegos.md, 7.2)
   { id: "muyfacil", emoji: "😁", nombre: "Muy fácil", colores: 3, nota: "3 colores: casi todo se puede quitar." },
   { id: "facil", emoji: "😬", nombre: "Fácil", colores: 4, nota: "4 colores: grupos grandes con facilidad." },
@@ -45,24 +50,39 @@ function colorear(t, nuevas, colores, azar) {
   for (let r = FILAS - 1; r >= 0; r--) for (let c = 0; c < COLUMNAS; c++) {
     const k = t[r][c];
     if (!nuevas.has(k)) continue;
-    let mejor = -1, tam = 0;                       // el vecino ya coloreado con el grupo más grande (a esta altura ya hay colores a su alrededor)
+    let mejor = -1, tam = 0;
+    const vecinos = new Set();                     // colores de los vecinos ya coloreados (para EVITAR)                       // el vecino ya coloreado con el grupo más grande (a esta altura ya hay colores a su alrededor)
     for (const [di, dj] of DIRS) {
       const x = r + di, y = c + dj;
       if (x < 0 || y < 0 || x >= FILAS || y >= COLUMNAS || sinColor.has(t[x][y])) continue;
+      vecinos.add(t[x][y].c);
       const g = grupoEn(t, x, y).length;
-      if (g >= CUMULO.max) continue;                        // un cúmulo que ya es enorme no sigue creciendo: así salen VARIOS grandes y no uno gigante
+      if (g >= (CUMULO[colores] ?? 8)) continue;                        // un cúmulo que ya es enorme no sigue creciendo: así salen VARIOS grandes y no uno gigante
       const n = g + azar() * 0.5;                           // el azar solo desempata
       if (n > tam) { tam = n; mejor = t[x][y].c; }
     }
-    k.c = mejor >= 0 && azar() < (PEGAR[colores] ?? 0.5) ? mejor : Math.floor(azar() * colores);
+    const libres = [];                             // colores distintos a los de todos sus vecinos
+    for (let q = 0; q < colores; q++) if (!vecinos.has(q)) libres.push(q);
+    if (libres.length && azar() < (EVITAR[colores] ?? 0)) k.c = libres[Math.floor(azar() * libres.length)];   // EVITAR: a propósito NO junta colores
+    else k.c = mejor >= 0 && azar() < (PEGAR[colores] ?? 0.5) ? mejor : Math.floor(azar() * colores);
+    // TOPE DURO: si el color elegido forma un grupo mayor que CUMULO, se prueban los demás colores (y si todos pasan del tope, se queda el que forme el grupo más chico)
+    const tope = CUMULO[colores] ?? 8;
+    let n = grupoEn(t, r, c).length;
+    if (n > tope) {
+      const elegido = k.c, otros = [];
+      for (let q = 0; q < colores; q++) if (q !== elegido) otros.push(q);
+      for (let i = otros.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [otros[i], otros[j]] = [otros[j], otros[i]]; }   // en orden al azar
+      let mejorC = elegido, mejorN = n;
+      for (const q of otros) { k.c = q; n = grupoEn(t, r, c).length; if (n < mejorN) { mejorN = n; mejorC = q; if (n <= tope) break; } }
+      k.c = mejorC;
+    }
     sinColor.delete(k);
   }
   quitarSolitarios(t, nuevas, azar);
 }
 
 // Color con el que un bloque suelto se une a un vecino. UNIR: "mayor" = al vecino de grupo más grande (cúmulos grandes), "menor" = al más pequeño (parejas), "azar".
-export const CUMULO = { max: 14 };          // tamaño a partir del cual un cúmulo deja de atraer bloques nuevos (con pocos colores el azar igual junta más)
-export const UNIR = { modo: "azar" };
+export const UNIR = { modo: "menor" };
 function colorDeUnion(t, r, c, azar) {
   let vec = [];
   for (const [di, dj] of DIRS) {
