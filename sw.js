@@ -46,8 +46,9 @@
 // Versión 238 = portal: botón «Descargar para celular» (logo del portal) con confirmación y aceptación del aviso de privacidad, y aviso de privacidad integral; cambia solo index.html
 // Versión 239 = «agario» cambia de carpeta a «2agario» (index-2agario.html, juego-2agario.js y niveles-2agario.js; el id «agario» NO cambia, así que los puntos y el progreso siguen igual) y pasa al 2.º lugar de la zona «Juegos»; abre directo en el mapa del país (sin pantalla de inicio) con ⚙️ Ajustes en la esquina; entra «niveles.js» a su lista de archivos sin internet (los archivos manifest-2agario.webmanifest, sw-2agario.js e iconos NO van en esta lista: son de su app instalable).
 // Versión 241 = «batallanaval» abre directo en el mapa (sin pantalla de inicio; ⚙️ Ajustes en la esquina) con el mapa solo de países (195 × 20 = 3 900 niveles, antes 22 600) y su ♾️ Modo libre ya se puede jugar (colocar la flota y batalla contra el rival con 5 dificultades, tableros de 15×15 a 50×50): se agregan a su lista ia-batallanaval.js (lleva el sufijo), tablero-batallanaval.js y batalla-batallanaval.js (nombre completo). Sube también batallanaval/index-batallanaval.html, juego-, logica-, ia-, tablero- y batalla-batallanaval.js y juegos.js.
+// Versión 243 = «botellascolores» cambia de carpeta a «4botellascolores» (index-4botellascolores.html, juego-, logica-, economia- y niveles-4botellascolores.js; el id «botellascolores»/«botellas-colores» NO cambia). Se genera el mapa de 3 900 niveles (195 países × 20, con «tipo» fácil/normal/difícil), se quita mapa.js de su lista y se agrega economia-4botellascolores.js (antes faltaba). Sube juntos: sw.js, juegos.js y la carpeta 4botellascolores/.
 // Versión 242 = se fusionaron los archivos de compartido/ (de 17 a 9): cola-puntos, almacen y configs → local.js; firebase, jugador y progreso → nube.js; geografia-mapa y etapas-mapa → datos-mapa.js; menu-pausa y celebracion-estrellas → interfaz.js; inmersivo.css (con la portada animada) quedó dentro de estilos.css, por eso ya no se lista compartido/inmersivo.css (si siguiera en CRITICOS la instalación sin internet fallaría). Cambian index.html y los index/juego de cada juego (rutas de import). Hay que subir TODO junto y con esta VERSION nueva para que los dispositivos cambien de copia.
-const VERSION = 242;
+const VERSION = 243;
 const CACHE = "juegos-v" + VERSION;
 const ESPERA_RED = 3000;
 
@@ -83,7 +84,7 @@ const JUEGOS = {
   "1slither": ["juego.js", "niveles.js", "instalar-1slither.js"], // la clave lleva comillas porque empieza con número; instalar-1slither.js lleva su nombre completo; verificar-1slither.mjs y package.json son solo para consola y no se guardan sin internet
   pantano: ["juego.js"],
   plantasvszombies: ["juego.js", "niveles.js"],
-  botellascolores: ["juego.js", "logica.js", "niveles.js", "mapa.js"],
+  "4botellascolores": ["juego.js", "logica.js", "niveles.js", "economia-4botellascolores.js"], // la clave lleva comillas porque empieza con número; economia- lleva su nombre completo
   ladrillosnumerados: ["juego.js"],
   estacionamiento: ["juego.js", "niveles.js", "dificultades-estacionamiento.js"], // dificultades-estacionamiento.js lleva su nombre completo (el mapa ya es el compartido: se quitaron etapas-, geografia- y mapa-estacionamiento.js)
   fusionanumeros: ["juego.js"],
